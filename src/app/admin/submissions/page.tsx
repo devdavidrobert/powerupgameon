@@ -19,6 +19,7 @@ interface Submission {
   ip: string;
   score: number;
   total: number;
+  prize: string;
   submittedAt: Timestamp;
 }
 
@@ -101,15 +102,16 @@ export default function SubmissionsPage() {
         ) : (
           <div className="bg-white rounded-2xl shadow-xl overflow-hidden">
             <table className="w-full">
-              <thead className="bg-zinc-900 text-white">
-                <tr>
-                  <th className="px-6 py-5 text-left">Rank</th>
-                  <th className="px-6 py-5 text-left">Name</th>
-                  <th className="px-6 py-5 text-center">Score</th>
-                  <th className="px-6 py-5 text-center">IP Address</th>
-                  <th className="px-6 py-5 text-right">Submitted</th>
-                </tr>
-              </thead>
+            <thead className="bg-zinc-900 text-white">
+  <tr>
+    <th className="px-6 py-5 text-left">Rank</th>
+    <th className="px-6 py-5 text-left">Name</th>
+    <th className="px-6 py-5 text-center">Score</th>
+    <th className="px-6 py-5 text-center">Prize</th>
+    <th className="px-6 py-5 text-center">IP Address</th>
+    <th className="px-6 py-5 text-right">Submitted</th>
+  </tr>
+</thead>
               <tbody>
                 {submissions.map((sub, index) => (
                   <tr
@@ -133,9 +135,12 @@ export default function SubmissionsPage() {
                       </span>
                       <span className="text-zinc-500"> / {sub.total}</span>
                     </td>
-                    <td className="px-6 py-5 text-center font-mono text-sm">
-                      {sub.ip}
-                    </td>
+                    <td className="px-6 py-5 text-center font-semibold text-purple-600">
+  {sub.prize || "—"}
+</td>
+<td className="px-6 py-5 text-center font-mono text-sm">
+  {sub.ip}
+</td>
                     <td className="px-6 py-5 text-right text-sm text-zinc-600">
                       {sub.submittedAt?.toDate().toLocaleString()}
                     </td>

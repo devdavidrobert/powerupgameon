@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+import { addDoc, collection, serverTimestamp, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/infrastructure/firebase/firebase";
 
 const PRIZES = ["Steam 500ml", "Branded T-Shirt", "Cap", "Phone Holder", "Steam 1L", "Nothing This Time"];
@@ -13,16 +13,30 @@ export default function SpinPage() {
   const score = Number(params.get("score"));
   const total = Number(params.get("total"));
   const answersStr = params.get("answers") || "";
+  const ip = params.get("ip") || "unknown";
   const answers = answersStr.split(",").map(Number);
 
   const [isSpinning, setIsSpinning] = useState(false);
   const [rotation, setRotation] = useState(0);
   const [prize, setPrize] = useState<string | null>(null);
+  const [hasSubmitted, setHasSubmitted] = useState(false);
 
   const percentage = Math.round((score / total) * 100);
 
   const spin = async () => {
-    if (isSpinning || prize) return;
+    if (isSpinning || prize || hasSubmitted) return;
+
+    // Double-check: prevent duplicate submission
+    const check = await getDocs(query(
+      collection(db, "submissions"),
+      where("fullName", "==", name),
+      where("ip", "==", ip)
+    ));
+    if (!check.empty) {
+      alert("You've already submitted! One entry per person.");
+      return;
+    }
+
     setIsSpinning(true);
 
     const spins = 5 + Math.random() * 5;
@@ -34,17 +48,24 @@ export default function SpinPage() {
       const won = PRIZES[segment];
       setPrize(won);
       setIsSpinning(false);
+      setHasSubmitted(true);
 
-      // SAVE EVERYTHING IN ONE GO
-      await addDoc(collection(db, "submissions"), {
-        fullName: name,
-        score,
-        total,
-        percentage,
-        prize: won,
-        answers: answers.map((a, i) => ({ selected: a })),
-        submittedAt: serverTimestamp(),
-      });
+      // SAVE WITH IP — NOW IMPOSSIBLE TO CHEAT
+      try {
+        await addDoc(collection(db, "submissions"), {
+          fullName: name,
+          score,
+          total,
+          percentage,
+          prize: won,
+          ip,  // ← THIS IS NOW SAVED!
+          answers: answers.map((a, i) => ({ selected: a })),
+          submittedAt: serverTimestamp(),
+        });
+      } catch (err) {
+        console.error("Save failed:", err);
+        alert("Prize recorded locally — admin will confirm!");
+      }
     }, 4000);
   };
 

@@ -64,21 +64,22 @@ export default function Home() {
 
   const goToSpin = () => {
     if (answers.includes(-1)) return alert("Answer all questions first!");
-
+  
     const score = answers.filter((a, i) => a === questions[i]?.correctIndex).length;
     const percentage = Math.round((score / questions.length) * 100);
-
+  
     if (percentage < 75) {
       alert(`You scored ${percentage}% — you need 75%+ to spin the wheel!`);
       return;
     }
-
-    // Pass data via URL (safe & fast)
+  
+    // Pass ALL needed data including IP
     router.push(`/spin?
-      name=${encodeURIComponent(firstName + " " + lastName)}
+      name=${encodeURIComponent(`${firstName} ${lastName}`)}
       &score=${score}
       &total=${questions.length}
       &answers=${answers.join(",")}
+      &ip=${ip || "unknown"}
     `.replace(/\s+/g, ""));
   };
 
@@ -106,7 +107,7 @@ export default function Home() {
         <h1 className="text-4xl font-bold mb-4">Welcome, {firstName} {lastName}!</h1>
         <p className="text-xl text-zinc-400 mb-10">Answer all questions → Spin to win!</p>
 
-        { <<= questions.map((q, i) => (
+        {questions.map((q, i) => (
           <div key={q.id} className="bg-zinc-900 rounded-2xl p-8 mb-8">
             <h2 className="text-2xl font-bold mb-6">Q{i + 1}. {q.text}</h2>
             <div className="space-y-4">
