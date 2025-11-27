@@ -1,65 +1,136 @@
-import Image from "next/image";
+// src/app/page.tsx
+"use client";
+
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import {
+  collection,
+  query,
+  orderBy,
+  onSnapshot,
+  where,
+  getDocs,
+} from "firebase/firestore";
+import { db } from "@/infrastructure/firebase/firebase";
+import type { Question } from "@/domain/entities/question";
+
+const toProperCase = (str: string) =>
+  str.trim().toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
 export default function Home() {
+  const router = useRouter();
+
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [answers, setAnswers] = useState<number[]>([]);
+  const [stage, setStage] = useState<"name" | "quiz">("name");
+
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [ip, setIp] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("https://api.ipify.org?format=json")
+      .then(r => r.json())
+      .then(d => setIp(d.ip))
+      .catch(() => setIp("unknown"));
+  }, []);
+
+  useEffect(() => {
+    const q = query(collection(db, "questions"), orderBy("order"));
+    const unsub = onSnapshot(q, (snap) => {
+      const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as Question));
+      setQuestions(list);
+      setAnswers(new Array(list.length).fill(-1));
+    });
+    return unsub;
+  }, []);
+
+  const startQuiz = async () => {
+    if (!firstName.trim() || !lastName.trim()) return alert("Enter both names");
+    if (!ip) return;
+
+    const fullName = `${toProperCase(firstName)} ${toProperCase(lastName)}`;
+    const snap = await getDocs(query(
+      collection(db, "submissions"),
+      where("ip", "==", ip),
+      where("fullName", "==", fullName)
+    ));
+    if (!snap.empty) return alert("You've already played!");
+
+    setFirstName(toProperCase(firstName));
+    setLastName(toProperCase(lastName));
+    setStage("quiz");
+  };
+
+  const goToSpin = () => {
+    if (answers.includes(-1)) return alert("Answer all questions first!");
+
+    const score = answers.filter((a, i) => a === questions[i]?.correctIndex).length;
+    const percentage = Math.round((score / questions.length) * 100);
+
+    if (percentage < 75) {
+      alert(`You scored ${percentage}% — you need 75%+ to spin the wheel!`);
+      return;
+    }
+
+    // Pass data via URL (safe & fast)
+    router.push(`/spin?
+      name=${encodeURIComponent(firstName + " " + lastName)}
+      &score=${score}
+      &total=${questions.length}
+      &answers=${answers.join(",")}
+    `.replace(/\s+/g, ""));
+  };
+
+  if (stage === "name") {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-purple-900 via-black to-blue-900 flex items-center justify-center p-6">
+        <div className="bg-white rounded-3xl shadow-2xl p-12 max-w-md w-full text-center">
+          <h1 className="text-5xl font-bold text-black mb-6">Steam Energy Quiz</h1>
+          <p className="text-xl text-zinc-600 mb-10">Enter your name to begin</p>
+          <div className="space-y-6">
+            <input placeholder="First Name" value={firstName} onChange={e => setFirstName(e.target.value)} className="w-full px-6 py-5 text-xl border-2 border-zinc-300 rounded-2xl" />
+            <input placeholder="Last Name" value={lastName} onChange={e => setLastName(e.target.value)} className="w-full px-6 py-5 text-xl border-2 border-zinc-300 rounded-2xl" />
+            <button onClick={startQuiz} disabled={!ip} className="w-full bg-gradient-to-r from-purple-600 to-blue-600 text-white text-2xl font-bold py-6 rounded-2xl disabled:opacity-50">
+              Start Quiz
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div className="min-h-screen bg-black text-white py-12 px-6">
+      <div className="max-w-4xl mx-auto text-center">
+        <h1 className="text-4xl font-bold mb-4">Welcome, {firstName} {lastName}!</h1>
+        <p className="text-xl text-zinc-400 mb-10">Answer all questions → Spin to win!</p>
+
+        { <<= questions.map((q, i) => (
+          <div key={q.id} className="bg-zinc-900 rounded-2xl p-8 mb-8">
+            <h2 className="text-2xl font-bold mb-6">Q{i + 1}. {q.text}</h2>
+            <div className="space-y-4">
+              {q.options.map((opt, j) => (
+                <label key={j} className={`block p-6 rounded-xl border-2 cursor-pointer text-lg transition ${answers[i] === j ? "bg-purple-600 border-purple-600" : "border-zinc-700 hover:border-purple-500"}`}>
+                  <input type="radio" name={`q${i}`} checked={answers[i] === j} onChange={() => {
+                    const a = [...answers];
+                    a[i] = j;
+                    setAnswers(a);
+                  }} className="hidden" />
+                  <span>{String.fromCharCode(65 + j)}. {opt}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        ))}
+
+        <button
+          onClick={goToSpin}
+          className="w-full bg-gradient-to-r from-yellow-500 to-orange-600 text-black text-3xl font-bold py-8 rounded-3xl hover:from-yellow-400 hover:to-orange-500 transition shadow-2xl"
+        >
+          Next → Spin the Wheel
+        </button>
+      </div>
     </div>
   );
 }
