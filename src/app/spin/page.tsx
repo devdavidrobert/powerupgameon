@@ -1,8 +1,16 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { addDoc, collection, serverTimestamp, query, where, getDocs } from "firebase/firestore";
+import { 
+  addDoc, 
+  collection, 
+  serverTimestamp, 
+  query, 
+  where, 
+  getDocs, 
+  orderBy 
+} from "firebase/firestore";
 import { db } from "@/infrastructure/firebase/firebase";
 import confetti from "canvas-confetti";
 
@@ -12,11 +20,7 @@ const SEGMENT_COLORS = [
   "#F59E0B", // Gold
   "#F8FAFC", // Slate White
   "#334155", // Slate Dark
-  "#002060", // Repeat Blue
-  "#F59E0B", // Repeat Gold
 ];
-
-const PRIZES = ["Steam 500ml", "Branded T-Shirt", "Cap", "Phone Holder", "Steam 1L", "Nothing"];
 
 function SpinWheel() {
   const params = useSearchParams();
@@ -28,6 +32,9 @@ function SpinWheel() {
   const ip = params.get("ip") || "unknown";
   const answers = answersStr ? answersStr.split(",").map(Number) : [];
 
+  // State
+  const [prizes, setPrizes] = useState<string[]>([]);
+  const [loadingPrizes, setLoadingPrizes] = useState(true);
   const [isSpinning, setIsSpinning] = useState(false);
   const [rotation, setRotation] = useState(0);
   const [prize, setPrize] = useState<string | null>(null);
@@ -35,6 +42,31 @@ function SpinWheel() {
   const [error, setError] = useState("");
 
   const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
+
+  // 1. Fetch Prizes from Firestore on Mount
+  useEffect(() => {
+    const fetchPrizes = async () => {
+      try {
+        const q = query(collection(db, "prizes"), orderBy("order"));
+        const snapshot = await getDocs(q);
+        
+        if (!snapshot.empty) {
+          const fetchedPrizes = snapshot.docs.map(doc => doc.data().name as string);
+          setPrizes(fetchedPrizes);
+        } else {
+          // Fallback if DB is empty to prevent crash
+          setPrizes(["Steam 500ml", "Nothing", "Steam 1L", "Nothing"]); 
+        }
+      } catch (err) {
+        console.error("Failed to fetch prizes", err);
+        setPrizes(["Steam 500ml", "Nothing", "Steam 1L", "Nothing"]);
+      } finally {
+        setLoadingPrizes(false);
+      }
+    };
+
+    fetchPrizes();
+  }, []);
 
   // Trigger confetti on win
   const triggerWinEffect = () => {
@@ -64,12 +96,12 @@ function SpinWheel() {
   };
 
   const spin = async () => {
-    if (isSpinning || prize || hasSubmitted) return;
+    if (isSpinning || prize || hasSubmitted || prizes.length === 0) return;
     setError("");
 
     setIsSpinning(true);
 
-    // 1. Check for duplicates BEFORE spinning
+    // 2. Check for duplicates BEFORE spinning
     try {
       const q = query(
         collection(db, "submissions"),
@@ -87,22 +119,29 @@ function SpinWheel() {
       console.error("Verification failed", err);
     }
 
-    // 2. Calculate Spin Logic
+    // 3. Calculate Spin Logic Dynamically
     const spins = 5; // Minimum spins
     const randomDegrees = Math.random() * 360;
     const finalRotation = rotation + (spins * 360) + randomDegrees;
     
     setRotation(finalRotation);
 
-    // 3. Wait for animation to finish
+    // 4. Wait for animation to finish
     setTimeout(async () => {
+      const segmentCount = prizes.length;
+      const segmentAngle = 360 / segmentCount;
+
       // Calculate winner
       const actualDeg = finalRotation % 360;
-      // CSS 0deg is top. 360 - actualDeg gives position relative to pointer + offset
-      const pointerDeg = (360 - actualDeg + 30) % 360; 
-      const segmentIndex = Math.floor(pointerDeg / 60) % 6;
       
-      const won = PRIZES[segmentIndex];
+      // Calculate pointer position relative to wheel
+      // Offset centers the segment under the pointer (half of segmentAngle)
+      const offset = segmentAngle / 2;
+      const pointerDeg = (360 - actualDeg + offset) % 360; 
+      
+      const segmentIndex = Math.floor(pointerDeg / segmentAngle) % segmentCount;
+      
+      const won = prizes[segmentIndex];
       setPrize(won);
       setIsSpinning(false);
       setHasSubmitted(true);
@@ -111,7 +150,7 @@ function SpinWheel() {
         triggerWinEffect();
       }
 
-      // 4. Save Submission
+      // 5. Save Submission
       try {
         await addDoc(collection(db, "submissions"), {
           fullName: name,
@@ -131,16 +170,28 @@ function SpinWheel() {
   };
 
   // Generate Conic Gradient String dynamically
-  const gradientString = SEGMENT_COLORS.map((color, i) => {
-    const start = i * 16.66;
-    const end = (i + 1) * 16.66;
+  const gradientString = prizes.map((_, i) => {
+    const segmentAngle = 100 / prizes.length; // Percentage based
+    const start = i * segmentAngle;
+    const end = (i + 1) * segmentAngle;
+    // Cycle through colors
+    const color = SEGMENT_COLORS[i % SEGMENT_COLORS.length];
     return `${color} ${start}% ${end}%`;
   }).join(", ");
+
+  if (loadingPrizes) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 gap-4">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-900"></div>
+        <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">Loading Prize Data...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="relative flex flex-col items-center justify-start w-full max-w-6xl mx-auto px-4 py-12 min-h-screen">
       
-      {/* Header Info - Clean & Corporate */}
+      {/* Header Info */}
       <div className="text-center mb-12 animate-fade-in flex flex-col items-center w-full">
           <img 
             src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png" 
@@ -175,13 +226,11 @@ function SpinWheel() {
         {/* WHEEL CONTAINER */}
         <div className="relative w-[340px] h-[340px] md:w-[480px] md:h-[480px] group flex-shrink-0">
             
-            {/* Subtle Shadow instead of Glow */}
             <div className="absolute inset-4 rounded-full bg-slate-200/50 blur-2xl transform translate-y-4"></div>
 
-            {/* POINTER (Top Center) - Mechanical Look */}
+            {/* POINTER */}
             <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-4 z-30 filter drop-shadow-md">
                 <div className="w-10 h-12 bg-slate-800 rounded-b-md flex items-center justify-center relative">
-                    {/* Metal texture highlight */}
                     <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[2px] h-full bg-slate-600/30"></div>
                     <div className="w-0 h-0 border-l-[8px] border-r-[8px] border-t-[14px] border-l-transparent border-r-transparent border-t-red-600 mt-6"></div>
                 </div>
@@ -202,26 +251,34 @@ function SpinWheel() {
             />
 
             {/* Lines between segments */}
-            {[0, 1, 2, 3, 4, 5].map((i) => (
+            {prizes.map((_, i) => (
                 <div 
                 key={`line-${i}`}
                 className="absolute top-0 left-1/2 w-[1px] h-1/2 bg-white/40 origin-bottom -translate-x-1/2 z-10"
-                style={{ transform: `rotate(${i * 60}deg)` }}
+                style={{ transform: `rotate(${i * (360 / prizes.length)}deg)` }}
                 />
             ))}
 
             {/* LABELS */}
-            {PRIZES.map((p, i) => {
-                const isDarkBg = ['#002060', '#334155'].includes(SEGMENT_COLORS[i]);
+            {prizes.map((p, i) => {
+                const segmentAngle = 360 / prizes.length;
+                const rotationAngle = i * segmentAngle + (segmentAngle / 2);
+                const color = SEGMENT_COLORS[i % SEGMENT_COLORS.length];
+                const isDarkBg = ['#002060', '#334155'].includes(color);
+
                 return (
                     <div 
                     key={i} 
-                    className="absolute top-1/2 left-1/2 w-32 md:w-40 z-20 text-center flex items-center justify-center 
-                        [transform:translate(-50%,-50%)_rotate(var(--rotate-deg))_translateY(-100px)_rotate(90deg)] 
-                        md:[transform:translate(-50%,-50%)_rotate(var(--rotate-deg))_translateY(-140px)_rotate(90deg)]"
+                    className="absolute top-1/2 left-1/2 w-32 md:w-40 z-20 text-center flex items-center justify-center"
                     style={{ 
-                        "--rotate-deg": `${i * 60 + 30}deg` 
-                    } as React.CSSProperties}
+                        // Complex transform to position text correctly in center of segment
+                        transform: `
+                          translate(-50%, -50%) 
+                          rotate(${rotationAngle}deg) 
+                          translateY(-110px) 
+                          rotate(90deg)
+                        ` 
+                    }}
                     >
                     <span 
                         className={`
@@ -236,10 +293,10 @@ function SpinWheel() {
             })}
             </div>
 
-            {/* CENTER HUB - Professional Finish */}
+            {/* CENTER HUB */}
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-20 h-20 md:w-24 md:h-24 bg-white rounded-full shadow-[0_4px_10px_rgba(0,0,0,0.1)] border-[8px] border-slate-50 z-30 flex items-center justify-center">
                 <div className="w-12 h-12 bg-slate-900 rounded-full flex items-center justify-center shadow-inner">
-                   <div className="w-3 h-3 bg-white rounded-full"></div>
+                    <div className="w-3 h-3 bg-white rounded-full"></div>
                 </div>
             </div>
         </div>
@@ -250,14 +307,14 @@ function SpinWheel() {
             <div className="text-center w-full">
                  <button 
                     onClick={spin} 
-                    disabled={isSpinning || !!error}
+                    disabled={isSpinning || !!error || prizes.length === 0}
                     className={`
                     w-full relative overflow-hidden bg-blue-900 text-white
                     text-lg font-bold uppercase tracking-[0.2em] py-5 px-10 rounded-sm
                     shadow-xl shadow-blue-900/20 transform transition-all duration-300
                     border border-blue-800
                     ${isSpinning ? 'opacity-90 cursor-wait' : 'hover:bg-blue-800 hover:-translate-y-1 active:translate-y-0'}
-                    ${!!error ? 'opacity-50 grayscale cursor-not-allowed' : ''}
+                    ${(!!error || prizes.length === 0) ? 'opacity-50 grayscale cursor-not-allowed' : ''}
                     `}
                 >
                     {isSpinning ? "Processing..." : "Spin to Win"}
@@ -269,7 +326,6 @@ function SpinWheel() {
             ) : (
             <div className="w-full animate-[fadeIn_0.5s_ease-out]">
                 <div className="bg-white p-8 md:p-10 text-center shadow-2xl border border-slate-100 relative overflow-hidden">
-                    {/* Top Accent */}
                     <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-900 via-yellow-500 to-blue-900"></div>
                     
                     <p className="text-slate-400 uppercase tracking-widest text-[10px] font-bold mb-4">Spin Result</p>
@@ -283,9 +339,7 @@ function SpinWheel() {
                     
                     <div className="bg-slate-50 border border-slate-100 p-4 rounded-sm">
                         <p className="text-slate-600 text-xs font-semibold uppercase tracking-wide">
-                        {prize === "Nothing" 
-                            ? "Thank you for participating" 
-                            : "📸 Screenshot to claim"}
+                            {prize === "Nothing" ? "Thank you for participating" : "📸 Screenshot to claim"}
                         </p>
                     </div>
                 </div>
@@ -301,7 +355,6 @@ function SpinWheel() {
         </div>
       </div>
 
-      {/* FOOTER */}
       <div className="mt-16 py-6 text-center w-full border-t border-slate-100">
         <div className="flex flex-col items-center justify-center gap-4 opacity-100 transition-opacity">
             <img 
@@ -315,13 +368,10 @@ function SpinWheel() {
   );
 }
 
-// MAIN PAGE EXPORT WITH SUSPENSE
 export default function SpinPage() {
   return (
     <div className="min-h-screen bg-white overflow-x-hidden relative selection:bg-blue-100 selection:text-blue-900">
-      {/* Subtle textured background */}
       <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-[0.03] pointer-events-none"></div>
-
       <Suspense fallback={<div className="flex h-screen items-center justify-center text-slate-400 text-sm font-bold animate-pulse font-sans tracking-widest uppercase">Initializing System...</div>}>
         <SpinWheel />
       </Suspense>
