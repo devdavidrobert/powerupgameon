@@ -71,7 +71,7 @@ export default function Home() {
       });
   
       // Proceed to quiz
-      router.push(`/quiz?name=${encodeURIComponent(firstName + " " + lastName)}&ip=${ip}`);
+      setStage("quiz");
     } catch (err: any) {
       if (err.code === "permission-denied") {
         alert("You have already registered! One entry per person.");
