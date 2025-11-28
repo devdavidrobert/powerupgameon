@@ -21,11 +21,7 @@ export default function IdentityForm({
 }: IdentityFormProps) {
   return (
     <div className="h-full w-full flex flex-col items-center justify-start pt-24 pb-10 px-4 animate-fade-in overflow-hidden bg-slate-50/50">
-      
-      {/* Centered Content Container */}
       <div className="w-full max-w-[440px] flex flex-col gap-8">
-        
-        {/* Header Section */}
         <div className="text-center flex flex-col items-center">
           <img 
             src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png" 
@@ -42,11 +38,8 @@ export default function IdentityForm({
           </div>
         </div>
 
-        {/* Professional Form Card */}
         <div className="w-full bg-white p-8 shadow-sm border-y md:border border-slate-200">
             <div className="space-y-6">
-              
-              {/* First Name Input */}
               <div className="group">
                 <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 group-focus-within:text-blue-900 transition-colors">
                   First Name
@@ -59,7 +52,6 @@ export default function IdentityForm({
                 />
               </div>
 
-              {/* Last Name Input */}
               <div className="group">
                 <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 group-focus-within:text-blue-900 transition-colors">
                   Last Name
@@ -68,11 +60,10 @@ export default function IdentityForm({
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 px-4 py-3.5 text-slate-900 text-sm font-semibold focus:bg-white focus:outline-none focus:border-blue-900 focus:ring-1 focus:ring-blue-900 transition-all placeholder:text-slate-400"
-                  placeholder="e.g. OTIS"
+                  placeholder="e.g. ODHIS"
                 />
               </div>
 
-              {/* CTA Button */}
               <button
                 onClick={startQuiz}
                 disabled={!ip || isLoading || !firstName || !lastName}
@@ -95,7 +86,6 @@ export default function IdentityForm({
             </div>
         </div>
         
-        {/* Footer Note */}
         <div className="text-center">
             <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center justify-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
