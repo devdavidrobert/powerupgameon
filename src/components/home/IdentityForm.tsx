@@ -55,7 +55,7 @@ export default function IdentityForm({
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 px-4 py-3.5 text-slate-900 text-sm font-semibold focus:bg-white focus:outline-none focus:border-blue-900 focus:ring-1 focus:ring-blue-900 transition-all placeholder:text-slate-400"
-                  placeholder="e.g. JOHN"
+                  placeholder="e.g. PETER"
                 />
               </div>
 
@@ -68,7 +68,7 @@ export default function IdentityForm({
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 px-4 py-3.5 text-slate-900 text-sm font-semibold focus:bg-white focus:outline-none focus:border-blue-900 focus:ring-1 focus:ring-blue-900 transition-all placeholder:text-slate-400"
-                  placeholder="e.g. DOE"
+                  placeholder="e.g. OTIS"
                 />
               </div>
 
