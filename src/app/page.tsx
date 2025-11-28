@@ -9,6 +9,8 @@ import {
   onSnapshot,
   where,
   getDocs,
+  addDoc,
+  serverTimestamp,
 } from "firebase/firestore";
 import { db } from "@/infrastructure/firebase/firebase";
 import type { Question } from "@/domain/entities/question";
@@ -57,35 +59,26 @@ export default function Home() {
 
   // 3. Start Logic with Validation
   const startQuiz = async () => {
-    if (!firstName.trim() || !lastName.trim())
-      return alert("Please enter your full name.");
-    if (!ip) return;
-
+    if (!firstName.trim() || !lastName.trim() || !ip) return;
+  
     setIsLoading(true);
-    const fullName = `${toProperCase(firstName)} ${toProperCase(lastName)}`;
-
     try {
-      const snap = await getDocs(
-        query(
-          collection(db, "submissions"),
-          where("ip", "==", ip),
-          where("fullName", "==", fullName)
-        )
-      );
-
-      if (!snap.empty) {
-        setIsLoading(false);
-        alert("You have already played! Each person can only play once.");
-        return;
+      // Save registration to prevent duplicates
+      await addDoc(collection(db, "registrations"), {
+        fullName: `${firstName.trim()} ${lastName.trim()}`.toUpperCase(),
+        ip: ip,
+        registeredAt: serverTimestamp(),
+      });
+  
+      // Proceed to quiz
+      router.push(`/quiz?name=${encodeURIComponent(firstName + " " + lastName)}&ip=${ip}`);
+    } catch (err: any) {
+      if (err.code === "permission-denied") {
+        alert("You have already registered! One entry per person.");
+      } else {
+        console.error(err);
+        alert("Error starting quiz. Please try again.");
       }
-
-      setFirstName(toProperCase(firstName));
-      setLastName(toProperCase(lastName));
-      setStage("quiz");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch (error) {
-      console.error("Error starting quiz:", error);
-      alert("Connection error. Please try again.");
     } finally {
       setIsLoading(false);
     }
