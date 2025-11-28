@@ -1,0 +1,160 @@
+// src/app/admin/prizes/page.tsx
+"use client";
+
+import { useState, useEffect } from "react";
+import { onAuthStateChanged, signOut } from "firebase/auth";
+import { auth, db } from "@/infrastructure/firebase/firebase";
+import {
+  collection,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  doc,
+  query,
+  orderBy,
+  onSnapshot,
+  serverTimestamp,
+} from "firebase/firestore";
+
+interface Prize {
+  id: string;
+  name: string;
+  order: number;
+}
+
+export default function PrizesPage() {
+  const [user, setUser] = useState<any>(null);
+  const [prizes, setPrizes] = useState<Prize[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Form
+  const [newPrizeName, setNewPrizeName] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (u) => {
+      setUser(u);
+      setLoading(false);
+    });
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const q = query(collection(db, "prizes"), orderBy("order"));
+    const unsub = onSnapshot(q, (snap) => {
+      const list = snap.docs.map((d) => ({
+        id: d.id,
+        ...d.data(),
+      } as Prize));
+      setPrizes(list);
+    });
+    return unsub;
+  }, [user]);
+
+  const addPrize = async () => {
+    if (!newPrizeName.trim()) return;
+    await addDoc(collection(db, "prizes"), {
+      name: newPrizeName.trim(),
+      order: prizes.length + 1,
+      createdAt: serverTimestamp(),
+    });
+    setNewPrizeName("");
+  };
+
+  const startEdit = (prize: Prize) => {
+    setEditingId(prize.id);
+    setEditName(prize.name);
+  };
+
+  const saveEdit = async () => {
+    if (!editingId || !editName.trim()) return;
+    await updateDoc(doc(db, "prizes", editingId), {
+      name: editName.trim(),
+    });
+    setEditingId(null);
+  };
+
+  const deletePrize = async (id: string) => {
+    if (!confirm("Delete this prize permanently?")) return;
+    await deleteDoc(doc(db, "prizes", id));
+  };
+
+  if (loading) return <div className="min-h-screen flex items-center justify-center bg-slate-50">Loading...</div>;
+  if (!user) return <div className="min-h-screen flex items-center justify-center bg-slate-50">Access Denied — <a href="/admin" className="underline">Login</a></div>;
+
+  return (
+    <div className="min-h-screen bg-slate-50 font-sans">
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+          <div className="flex items-center gap-4">
+            <img src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png" alt="Steam" className="h-8" />
+            <h1 className="text-sm font-bold text-slate-500 uppercase tracking-widest">Prizes & Wheel</h1>
+          </div>
+          <div className="flex gap-4">
+            <a href="/admin" className="text-xs font-bold text-slate-500 hover:text-blue-900 uppercase">← Dashboard</a>
+            <button onClick={() => signOut(auth)} className="text-xs font-bold text-red-600 uppercase">Logout</button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-5xl mx-auto px-6 py-10">
+        {/* Add New Prize */}
+        <div className="bg-white border border-slate-200 p-8 mb-10 shadow-sm">
+          <h2 className="text-lg font-bold text-slate-900 uppercase mb-6">Add New Prize</h2>
+          <div className="flex gap-4">
+            <input
+              value={newPrizeName}
+              onChange={(e) => setNewPrizeName(e.target.value)}
+              placeholder="e.g. Steam 1L"
+              className="flex-1 px-4 py-3 border border-slate-300 focus:border-blue-900 outline-none"
+              onKeyDown={(e) => e.key === "Enter" && addPrize()}
+            />
+            <button onClick={addPrize} className="px-8 py-3 bg-blue-900 text-white font-bold uppercase tracking-wider hover:bg-blue-800">
+              Add
+            </button>
+          </div>
+        </div>
+
+        {/* Prize List */}
+        <div className="space-y-4">
+          <h3 className="text-sm font-bold text-slate-500 uppercase tracking-widest">Current Prizes ({prizes.length})</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {prizes.map((p, i) => (
+              <div key={p.id} className="bg-white border border-slate-200 p-6 flex flex-col justify-between hover:shadow-md transition">
+                {editingId === p.id ? (
+                  <div className="space-y-4">
+                    <input
+                      autoFocus
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-300"
+                      onKeyDown={(e) => e.key === "Enter" && saveEdit()}
+                    />
+                    <div className="flex gap-2">
+                      <button onClick={saveEdit} className="flex-1 bg-green-600 text-white py-2 text-xs font-bold uppercase">Save</button>
+                      <button onClick={() => setEditingId(null)} className="flex-1 bg-slate-200 text-slate-700 py-2 text-xs font-bold uppercase">Cancel</button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex justify-between items-start">
+                      <span className="text-3xl font-black text-slate-200">{i + 1}</span>
+                      <div className="flex gap-2">
+                        <button onClick={() => startEdit(p)} className="text-blue-600 hover:text-blue-800">Edit</button>
+                        <button onClick={() => deletePrize(p.id)} className="text-red-500 hover:text-red-700">Delete</button>
+                      </div>
+                    </div>
+                    <p className="text-xl font-bold text-slate-900 mt-4">{p.name}</p>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
