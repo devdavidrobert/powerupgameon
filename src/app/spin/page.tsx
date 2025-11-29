@@ -9,6 +9,9 @@ import {
   serverTimestamp,
   doc,
   updateDoc,
+  getDocs,
+  query,
+  orderBy,
 } from "firebase/firestore";
 import { db } from "@/infrastructure/firebase/firebase";
 import confetti from "canvas-confetti";
@@ -33,13 +36,23 @@ function SpinWheel() {
 
   const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
 
+  // FETCH PRIZES FROM FIREBASE
   useEffect(() => {
     const fetchPrizes = async () => {
       try {
-        const res = await fetch("/api/prizes"); // or direct Firestore query
-        const data = await res.json();
-        setPrizes(data.length > 0 ? data.map((p: any) => p.name) : ["Steam 500ml", "Nothing", "Steam 1L", "Nothing"]);
-      } catch {
+        const q = query(collection(db, "prizes"), orderBy("order"));
+        const snapshot = await getDocs(q);
+        
+        if (!snapshot.empty) {
+          const fetchedPrizes = snapshot.docs.map((doc) => doc.data().name);
+          setPrizes(fetchedPrizes);
+        } else {
+          // Fallback if no prizes are in the database yet
+          setPrizes(["Steam 500ml", "Nothing", "Steam 1L", "Nothing"]);
+        }
+      } catch (err) {
+        console.error("Error fetching prizes:", err);
+        // Fallback on error
         setPrizes(["Steam 500ml", "Nothing", "Steam 1L", "Nothing"]);
       } finally {
         setLoadingPrizes(false);
@@ -74,7 +87,7 @@ function SpinWheel() {
         score,
         total,
         percentage,
-        prize: null,
+        prize: null, // Prize is determined AFTER the visual spin completes
         sessionToken: token,
         answers: answers.map((a) => ({ selected: a })),
         submittedAt: serverTimestamp(),
@@ -92,11 +105,26 @@ function SpinWheel() {
       setTimeout(async () => {
         const segmentCount = prizes.length || 4;
         const segmentAngle = 360 / segmentCount;
+        
+        // Calculate which segment the pointer landed on
+        // Note: The pointer is typically at the top (0 degrees or 270 depending on CSS).
+        // If the wheel rotates clockwise, we calculate the remaining modulus.
         const actualDeg = finalRotation % 360;
-        const offset = segmentAngle / 2;
-        const pointerDeg = (360 - actualDeg + offset) % 360;
-        const segmentIndex = Math.floor(pointerDeg / segmentAngle) % segmentCount;
-        const won = prizes[segmentIndex] || "Nothing";
+        
+        // CSS rotation correction: pointer is at top center
+        // If 0 deg is top, we just calculate normally. 
+        // Adjusting logic based on standard pointer-at-top wheel math:
+        const pointerDeg = (360 - actualDeg) % 360; 
+        
+        // Find index. The prizes map starts at 0 deg and goes clockwise.
+        // We need to account for the segment offset if the prize text is centered in the slice.
+        // Simplified logic:
+        const segmentIndex = Math.floor(pointerDeg / segmentAngle);
+        
+        // Ensure index is within bounds (handle edge case of 360/0)
+        const winningIndex = segmentIndex % segmentCount;
+        
+        const won = prizes[winningIndex] || "Nothing";
 
         try {
           await updateDoc(doc(db, "submissions", submissionRef.id), {
@@ -203,7 +231,7 @@ function SpinWheel() {
                     transform: `rotate(${angle}deg) translateY(-120px) rotate(90deg)`,
                   }}
                 >
-                  <span className="font-black text-xs uppercase text-white drop-shadow-lg tracking-wider">
+                  <span className="font-black text-xs uppercase text-white drop-shadow-lg tracking-wider text-center w-32 break-words">
                     {p}
                   </span>
                 </div>
