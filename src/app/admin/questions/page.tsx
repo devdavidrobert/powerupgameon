@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { onAuthStateChanged, signOut, User } from "firebase/auth";
-import { auth, db } from "@/infrastructure/firebase/firebase";
+import { auth, db } from "@/lib/firebase";
 import {
   collection,
   addDoc,
@@ -14,7 +14,7 @@ import {
   onSnapshot,
   serverTimestamp,
 } from "firebase/firestore";
-import type { Question } from "@/domain/entities/question";
+import type { Question } from "@/types/question";
 
 export default function QuestionsPage() {
   const [user, setUser] = useState<User | null>(null);

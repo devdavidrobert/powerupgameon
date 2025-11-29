@@ -1,6 +1,6 @@
 "use client";
 
-import type { Question } from "@/domain/entities/question";
+import type { Question } from "@/types/question";
 
 interface StepperHeaderProps {
   stage: "name" | "quiz";
@@ -8,7 +8,7 @@ interface StepperHeaderProps {
   answers: number[];
 }
 
-export default function StepperHeader({ stage }: StepperHeaderProps) {
+export default function StepperHeader({ stage, questions, answers }: StepperHeaderProps) {
   const steps = [
     { id: 1, label: "Identity", active: stage === "name", completed: stage === "quiz" },
     { id: 2, label: "Challenge", active: stage === "quiz", completed: false },
@@ -58,9 +58,6 @@ export default function StepperHeader({ stage }: StepperHeaderProps) {
                     <span className={`text-sm font-black font-sans ${isActive ? "animate-pulse" : ""}`}>
                       {step.id}
                     </span>
-                  )}
-                  {isActive && (
-                    <span className="absolute inset-0 rounded-full border-2 border-blue-500 opacity-75 animate-ping"></span>
                   )}
                 </div>
 
