@@ -230,7 +230,7 @@ export default function SpinWheel() {
                     </div>
                     
                     <div className="space-y-2 z-10">
-                        <h3 className="text-sm font-bold text-slate-400 uppercase tracking-[0.2em]">You've Won</h3>
+                        <h3 className="text-sm font-bold text-slate-400 uppercase tracking-[0.2em]">You've Successfully entered the Grand Draw!</h3>
                         <h2 className="text-4xl md:text-5xl font-black text-slate-900 leading-none drop-shadow-sm">{prize}</h2>
                     </div>
 
@@ -238,7 +238,7 @@ export default function SpinWheel() {
                         <p className="text-xs font-bold text-slate-500 uppercase tracking-wide leading-relaxed">
                             {prize === "Nothing" 
                                 ? "Not every spin is a win, but you're still a champion! Grab a Steam Energy drink and try again later." 
-                                : "Take a screenshot of this screen immediately and show it to the attendant to claim your prize!"}
+                                : "Take a screenshot of this screen immediately and show it to our Power team once you're selected as a winner in the grand draw!"}
                         </p>
                     </div>
 
