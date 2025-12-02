@@ -4,6 +4,8 @@ export interface Question {
     options: string[];  // e.g. ["A. Option one", "B. Option two", ...]
     correctIndex: number;
     order: number;      // for sorting
+    prize?: string;
+    hasSpun: boolean;
   }
   
   export type CreateQuestionData = Omit<Question, "id" | "order">;
