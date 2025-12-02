@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { Montserrat } from "next/font/google";
 import "./globals.css";
+import SocialSidebar from "@/components/shared/SocialSidebar";
 
 const montserrat = Montserrat({
   variable: "--font-montserrat",
   subsets: ["latin"],
-  weight: ["100", "200", "300", "400", "500", "600", "700", "800", "900"],
+  weight: ["400", "500", "600", "700", "800", "900"],
 });
 
 export const metadata: Metadata = {
@@ -15,12 +16,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({
   children,
-}: Readonly<{
+}: {
   children: React.ReactNode;
-}>) {
+}) {
   return (
-    <html lang="en">
-      <body className={`${montserrat.variable} antialiased font-sans`}>
+    <html lang="en" suppressHydrationWarning>
+      <body suppressHydrationWarning className={`${montserrat.variable} antialiased font-sans`}>
+        <SocialSidebar />
         {children}
       </body>
     </html>

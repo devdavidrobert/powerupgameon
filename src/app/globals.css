@@ -1,77 +1,27 @@
 @import "tailwindcss";
 
-:root {
-  --background: #f8fafc;
-  --foreground: #1e293b;
-  --primary: #FFD700; /* Gold */
-  --primary-dark: #B8860B;
-  --secondary: #002060; /* Deep Blue */
-  --secondary-light: #003399;
-  --accent: #FF4500; /* OrangeRed */
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+@theme {
   --font-sans: var(--font-montserrat);
-  --animate-float: float 6s ease-in-out infinite;
-  --animate-shine: shine 3s infinite linear;
+  --animate-fade-in: fadeIn 0.6s ease-out forwards;
   
-  @keyframes float {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-20px); }
-  }
-  
-  @keyframes shine {
-    0% { transform: translateX(-100%) skewX(-12deg); }
-    100% { transform: translateX(200%) skewX(-12deg); }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans), system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+/* Custom Utilities */
+.perspective-1000 {
+  perspective: 1000px;
 }
 
-/* --- Glassmorphism Utilities --- */
-.glass {
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.5);
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
 }
-
-.glass-dark {
-  background: rgba(0, 32, 96, 0.85); /* Based on brand blue */
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2);
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
 }
-
-/* --- Typography Helpers --- */
-.text-gradient {
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-image: linear-gradient(135deg, #002060 0%, #003399 50%, #FF4500 100%);
-}
-
-.text-gradient-gold {
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-image: linear-gradient(135deg, #FFD700 0%, #FDB931 50%, #B8860B 100%);
-}
-
-/* Hide scrollbar for cleaner look */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
 }

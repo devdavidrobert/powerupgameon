@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Question } from "@/domain/entities/question";
+import type { Question } from "@/types/question";
 
 interface QuizBoardProps {
   questions: Question[];

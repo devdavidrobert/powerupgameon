@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
-import { auth, db } from "@/infrastructure/firebase/firebase";
+import { auth, db } from "@/lib/firebase";
 import {
   collection,
   addDoc,

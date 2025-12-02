@@ -1,9 +1,23 @@
 // next.config.mjs
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-    experimental: {
-      suppressHydrationWarning: true,   // ← silences third-party DOM mutations
-    },
-  };
+  // swcMinify: REMOVED — it's now ALWAYS ON by default in Next.js 16
+  // reactStrictMode: true,  // Optional: Keep if you want strict mode (valid)
   
-  export default nextConfig;
+  // Keep this for your images (logos from Steam/Kenafric)
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "**",
+      },
+    ],
+  },
+
+  // Optional: Explicitly set Turbopack root to silence any root warnings
+  // turbopack: {
+  //   root: ".",
+  // },
+};
+
+export default nextConfig;

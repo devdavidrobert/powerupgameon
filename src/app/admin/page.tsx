@@ -7,7 +7,7 @@ import {
   signOut,
   User,
 } from "firebase/auth";
-import { auth } from "@/infrastructure/firebase/firebase";
+import { auth } from "@/lib/firebase";
 
 export default function AdminPage() {
   const [user, setUser] = useState<User | null>(null);
