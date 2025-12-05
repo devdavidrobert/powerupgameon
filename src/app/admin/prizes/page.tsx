@@ -20,6 +20,7 @@ interface Prize {
   id: string;
   name: string;
   order: number;
+  isRealPrize: boolean; // ← NEW FIELD
 }
 
 export default function PrizesPage() {
@@ -27,10 +28,13 @@ export default function PrizesPage() {
   const [prizes, setPrizes] = useState<Prize[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Form
+  // Form states
   const [newPrizeName, setNewPrizeName] = useState("");
+  const [newIsRealPrize, setNewIsRealPrize] = useState(true);
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
+  const [editIsRealPrize, setEditIsRealPrize] = useState(true);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
@@ -48,6 +52,7 @@ export default function PrizesPage() {
       const list = snap.docs.map((d) => ({
         id: d.id,
         ...d.data(),
+        isRealPrize: d.data().isRealPrize ?? true, // default to true for old prizes
       } as Prize));
       setPrizes(list);
     });
@@ -59,20 +64,24 @@ export default function PrizesPage() {
     await addDoc(collection(db, "prizes"), {
       name: newPrizeName.trim(),
       order: prizes.length + 1,
+      isRealPrize: newIsRealPrize,
       createdAt: serverTimestamp(),
     });
     setNewPrizeName("");
+    setNewIsRealPrize(true);
   };
 
   const startEdit = (prize: Prize) => {
     setEditingId(prize.id);
     setEditName(prize.name);
+    setEditIsRealPrize(prize.isRealPrize);
   };
 
   const saveEdit = async () => {
     if (!editingId || !editName.trim()) return;
     await updateDoc(doc(db, "prizes", editingId), {
       name: editName.trim(),
+      isRealPrize: editIsRealPrize,
     });
     setEditingId(null);
   };
@@ -101,38 +110,85 @@ export default function PrizesPage() {
       </header>
 
       <main className="max-w-5xl mx-auto px-6 py-10">
+
         {/* Add New Prize */}
         <div className="bg-white border border-slate-200 p-8 mb-10 shadow-sm">
           <h2 className="text-lg font-bold text-slate-900 uppercase mb-6">Add New Prize</h2>
-          <div className="flex gap-4">
+          <div className="space-y-5">
             <input
               value={newPrizeName}
               onChange={(e) => setNewPrizeName(e.target.value)}
-              placeholder="e.g. Steam 1L"
-              className="flex-1 px-4 py-3 border border-slate-300 focus:border-blue-900 outline-none"
+              placeholder="e.g. Try Again Next Time"
+              className="w-full px-4 py-3 border border-slate-300 focus:border-blue-900 outline-none"
               onKeyDown={(e) => e.key === "Enter" && addPrize()}
             />
+
+            <div className="flex items-center gap-4">
+              <span className="text-sm font-medium text-slate-700">Real Prize?</span>
+              <button
+                type="button"
+                onClick={() => setNewIsRealPrize(!newIsRealPrize)}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                  newIsRealPrize ? "bg-green-600" : "bg-gray-300"
+                }`}
+              >
+                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${newIsRealPrize ? "translate-x-6" : "translate-x-1"}`} />
+              </button>
+              <span className={`text-sm font-bold ${newIsRealPrize ? "text-green-600" : "text-orange-600"}`}>
+                {newIsRealPrize ? "Yes – User wins this!" : "No – Just a message"}
+              </span>
+            </div>
+
             <button onClick={addPrize} className="px-8 py-3 bg-blue-900 text-white font-bold uppercase tracking-wider hover:bg-blue-800">
-              Add
+              Add Prize
             </button>
           </div>
         </div>
 
         {/* Prize List */}
-        <div className="space-y-4">
-          <h3 className="text-sm font-bold text-slate-500 uppercase tracking-widest">Current Prizes ({prizes.length})</h3>
+        <div className="space-y-6">
+          <h3 className="text-sm font-bold text-slate-500 uppercase tracking-widest">Current Wheel Segments ({prizes.length})</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {prizes.map((p, i) => (
-              <div key={p.id} className="bg-white border border-slate-200 p-6 flex flex-col justify-between hover:shadow-md transition">
+              <div key={p.id} className="bg-white border border-slate-200 p-6 hover:shadow-md transition">
+                <div className="flex justify-between items-start mb-4">
+                  <span className="text-3xl font-black text-slate-200">{i + 1}</span>
+                  <div className="flex items-center gap-2">
+                    {p.isRealPrize ? (
+                      <span className="inline-flex items-center px-3 py-1 text-xs font-bold text-green-800 bg-green-100 rounded-full">
+                        Real Prize
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center px-3 py-1 text-xs font-bold text-orange-800 bg-orange-100 rounded-full">
+                        Consolation
+                      </span>
+                    )}
+                  </div>
+                </div>
+
                 {editingId === p.id ? (
-                  <div className="space-y-4">
+                  <div className="space-y-5">
                     <input
                       autoFocus
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-300"
+                      className="w-full px-3 py-2 border border-slate-300 font-medium"
                       onKeyDown={(e) => e.key === "Enter" && saveEdit()}
                     />
+
+                    <div className="flex items-center gap-4">
+                      <span className="text-sm font-medium text-slate-700">Real Prize?</span>
+                      <button
+                        type="button"
+                        onClick={() => setEditIsRealPrize(!editIsRealPrize)}
+                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                          editIsRealPrize ? "bg-green-600" : "bg-gray-300"
+                        }`}
+                      >
+                        <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${editIsRealPrize ? "translate-x-6" : "translate-x-1"}`} />
+                      </button>
+                    </div>
+
                     <div className="flex gap-2">
                       <button onClick={saveEdit} className="flex-1 bg-green-600 text-white py-2 text-xs font-bold uppercase">Save</button>
                       <button onClick={() => setEditingId(null)} className="flex-1 bg-slate-200 text-slate-700 py-2 text-xs font-bold uppercase">Cancel</button>
@@ -140,14 +196,11 @@ export default function PrizesPage() {
                   </div>
                 ) : (
                   <>
-                    <div className="flex justify-between items-start">
-                      <span className="text-3xl font-black text-slate-200">{i + 1}</span>
-                      <div className="flex gap-2">
-                        <button onClick={() => startEdit(p)} className="text-blue-600 hover:text-blue-800">Edit</button>
-                        <button onClick={() => deletePrize(p.id)} className="text-red-500 hover:text-red-700">Delete</button>
-                      </div>
+                    <p className="text-xl font-bold text-slate-900 mt-2">{p.name}</p>
+                    <div className="flex gap-3 mt-6">
+                      <button onClick={() => startEdit(p)} className="text-blue-600 hover:text-blue-800 text-sm font-bold">Edit</button>
+                      <button onClick={() => deletePrize(p.id)} className="text-red-500 hover:text-red-700 text-sm font-bold">Delete</button>
                     </div>
-                    <p className="text-xl font-bold text-slate-900 mt-4">{p.name}</p>
                   </>
                 )}
               </div>

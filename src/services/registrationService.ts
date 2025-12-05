@@ -1,131 +1,79 @@
 // src/services/registrationService.ts
 import { useState, useEffect } from "react";
 import { db } from "@/lib/firebase";
-import {
-  doc,
-  getDoc,
-  serverTimestamp,
-  writeBatch,
-} from "firebase/firestore";
-import { generateFingerprint, confirmFingerprintPersisted } from "@/lib/fingerprint";
+import { doc, getDoc, setDoc, serverTimestamp, writeBatch } from "firebase/firestore";
+import { getSessionId } from "@/lib/session";
 import { generateUUID } from "@/lib/utils";
 
 const normalizeName = (name: string) =>
   name.trim().toLowerCase().replace(/\s+/g, " ");
 
 export function useRegistration() {
-  const [ip, setIp] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  useEffect(() => {
-    fetch("https://api.ipify.org?format=json")
-      .then((r) => r.json())
-      .then((d) => setIp(d.ip))
-      .catch(() => setIp("unknown"));
-  }, []);
-
-  const registerAndStart = async (
-    firstName: string,
-    lastName: string
-  ): Promise<boolean> => {
+  const registerAndStart = async (firstName: string, lastName: string): Promise<boolean> => {
     if (!firstName.trim() || !lastName.trim()) return false;
 
     setIsLoading(true);
     const fullName = `${firstName.trim()} ${lastName.trim()}`;
     const normalized = normalizeName(fullName);
-
-    // Generate fingerprint (do not persist yet)
-    let fingerprint = localStorage.getItem("steam_fingerprint");
-    if (!fingerprint) {
-      fingerprint = generateFingerprint();
-    }
+    const sessionId = getSessionId(); // ← This is now your "device ID"
 
     try {
-      const fingerprintRef = doc(db, "registrations", fingerprint);
-      const submissionRef = doc(db, "submissions", fingerprint);
+      const sessionRef = doc(db, "sessions", sessionId);
+      const nameRef = doc(db, "registrations", `name_${normalized}`);
 
-      const [regSnap, subSnap] = await Promise.all([
-        getDoc(fingerprintRef),
-        getDoc(submissionRef),
+      const [sessionSnap, nameSnap] = await Promise.all([
+        getDoc(sessionRef),
+        getDoc(nameRef),
       ]);
 
-      const regData = regSnap.data();
-      const hasSubmission = subSnap.exists();
-
-      // BLOCK ONLY IF: registered + submitted + IP matches
-      if (regSnap.exists() && hasSubmission && regData?.ip === (ip || "unknown")) {
-        alert("You have already participated in this challenge with this device and IP.");
-        setIsLoading(false);
-        return false;
-      }
-
-      // Optional softer block: same fingerprint + submission but different IP (e.g. mobile data switch)
-      if (regSnap.exists() && hasSubmission && regData?.ip !== (ip || "unknown")) {
-        if (!confirm(
-          "We detected a previous participation from this device but with a different network.\n\n" +
-          "If this is the same person, click OK to continue (one entry per person rule still applies).\n" +
-          "\n\nClick Cancel to avoid duplicate entries."
-        )) {
+      // Rule 1: One play per device every 12 hours
+      if (sessionSnap.exists() && sessionSnap.data()?.hasPlayed) {
+        const playedAt = sessionSnap.data()?.playedAt?.toDate();
+        const hoursAgo = playedAt ? (Date.now() - playedAt.getTime()) / (1000 * 60 * 60) : 100;
+        if (hoursAgo < 12) {
+          alert(`This device has already played in the last 12 hours.\nNext try available in ~${Math.ceil(12 - hoursAgo)} hours.`);
           setIsLoading(false);
           return false;
         }
       }
 
-      // Check name uniqueness (one entry per person)
-      const nameDoc = await getDoc(doc(db, "registrations", `name_${normalized}`));
-      if (nameDoc.exists()) {
+      // Rule 2: One entry per person (name)
+      if (nameSnap.exists()) {
         alert(`The name "${fullName}" has already been registered. One entry per person.`);
         setIsLoading(false);
         return false;
       }
 
-      // Proceed with registration (create or overwrite safely)
+      // Success → Register
       const batch = writeBatch(db);
-      const sessionToken = generateUUID();
 
-      localStorage.setItem("steam_session_token", sessionToken);
-
-      // Main registration document
-      batch.set(fingerprintRef, {
+      batch.set(sessionRef, {
         fullName: fullName.toUpperCase(),
-        normalizedName: normalized,
-        ip: ip || "unknown",
-        fingerprint,
-        sessionToken,
-        userAgent: navigator.userAgent,
-        registeredAt: serverTimestamp(),
+        sessionId,
+        hasPlayed: true,
+        playedAt: serverTimestamp(),
       });
 
-      // Block name
-      batch.set(doc(db, "registrations", `name_${normalized}`), {
+      batch.set(nameRef, {
         blocked: true,
-        blockedName: normalized,
+        fullName: fullName.toUpperCase(),
         blockedAt: serverTimestamp(),
       });
 
-      // If name changed from previous registration, unblock old name
-      if (regSnap.exists() && regData?.normalizedName && regData.normalizedName !== normalized) {
-        batch.delete(doc(db, "registrations", `name_${regData.normalizedName}`));
-      }
-
       await batch.commit();
 
-      // Success → persist fingerprint
-      confirmFingerprintPersisted(fingerprint);
-
+      localStorage.setItem("steam_session_token", generateUUID());
       return true;
-    } catch (err: any) {
-      console.error("Registration failed:", err);
-      localStorage.setItem("steam_reg_failed", "true");
-      localStorage.removeItem("steam_fingerprint");
-      localStorage.removeItem("steam_session_token");
-
-      alert("Registration failed. Please try again.");
+    } catch (err) {
+      console.error(err);
+      alert("Registration failed. Try again.");
       return false;
     } finally {
       setIsLoading(false);
     }
   };
 
-  return { registerAndStart, isLoading, ip };
+  return { registerAndStart, isLoading };
 }

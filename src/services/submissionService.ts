@@ -7,6 +7,7 @@ import {
   updateDoc,
   serverTimestamp,
 } from "firebase/firestore";
+import { getSessionId } from "@/lib/session";
 
 export const submissionService = {
   create: async (data: {
@@ -14,41 +15,66 @@ export const submissionService = {
     score: number;
     total: number;
     percentage: number;
-    prize: string;
-    fingerprint: string;
     normalizedName: string;
+    prize?: string;
   }) => {
-    const { fingerprint } = data;
+    const sessionId = getSessionId();
+    if (!sessionId) throw new Error("Session expired. Please restart.");
 
-    const regRef = doc(db, "registrations", fingerprint);
-    const submissionRef = doc(db, "submissions", fingerprint);
+    const sessionRef = doc(db, "sessions", sessionId);
+    const submissionRef = doc(db, "submissions", sessionId);
 
-    const [regSnap, subSnap] = await Promise.all([
-      getDoc(regRef),
+    const [sessionSnap, submissionSnap] = await Promise.all([
+      getDoc(sessionRef),
       getDoc(submissionRef),
     ]);
 
-    if (!regSnap.exists()) {
-      throw new Error("No registration found. Please register first.");
+    if (!sessionSnap.exists()) {
+      throw new Error("No registration found. Please start again.");
     }
 
-    if (subSnap.exists()) {
+    if (submissionSnap.exists()) {
       throw new Error("You have already claimed your prize!");
     }
 
+    // NEW: Prevent fake high scores from URL tampering
+    if (data.percentage < 75) {
+      throw new Error("Score too low! You need 75% or higher to spin.");
+    }
+
+    // Mark as played
+    await setDoc(sessionRef, {
+      hasPlayed: true,
+      playedAt: serverTimestamp(),
+      score: data.score,
+      percentage: data.percentage,
+    }, { merge: true });
+
+    // Create submission
     await setDoc(submissionRef, {
       ...data,
+      sessionId,
       submittedAt: serverTimestamp(),
-      userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "unknown",
+      userAgent: navigator?.userAgent || "unknown",
     });
 
     return submissionRef;
   },
 
-  updatePrize: async (id: string, prize: string) => {
-    await updateDoc(doc(db, "submissions", id), {
-      prize,
-      status: "completed",
-    });
+  updatePrize: async (sessionId: string, prize: string) => {
+    const submissionRef = doc(db, "submissions", sessionId);
+    const sessionRef = doc(db, "sessions", sessionId);
+
+    await Promise.all([
+      updateDoc(submissionRef, {
+        prize,
+        status: "completed",
+        finalizedAt: serverTimestamp(),
+      }),
+      updateDoc(sessionRef, {
+        prize,
+        status: "completed",
+      }),
+    ]);
   },
 };

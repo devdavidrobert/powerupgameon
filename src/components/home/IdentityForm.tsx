@@ -7,7 +7,6 @@ interface IdentityFormProps {
   setLastName: (value: string) => void;
   startQuiz: () => void;
   isLoading: boolean;
-  ip: string | null;
 }
 
 export default function IdentityForm({
@@ -17,7 +16,6 @@ export default function IdentityForm({
   setLastName,
   startQuiz,
   isLoading,
-  ip,
 }: IdentityFormProps) {
   return (
     <div className="h-full w-full flex flex-col items-center justify-start pt-24 pb-10 px-4 animate-fade-in overflow-hidden bg-slate-50/50">
@@ -30,10 +28,10 @@ export default function IdentityForm({
           />
           <div className="space-y-1">
             <h1 className="text-lg font-bold text-slate-900 tracking-tight uppercase border-b-2 border-yellow-400 pb-1 inline-block">
-              Player Registration V5
+              Player Registration V6
             </h1>
             <p className="text-slate-500 text-xs font-medium tracking-wide mt-2">
-              ENTER YOUR DETAILS TO BEGIN
+              ENTER YOUR OFFICIAL NAME TO BEGIN
             </p>
           </div>
         </div>
@@ -66,10 +64,10 @@ export default function IdentityForm({
 
               <button
                 onClick={startQuiz}
-                disabled={!ip || isLoading || !firstName || !lastName}
+                disabled={isLoading || !firstName || !lastName}
                 className={`
                   w-full mt-6 py-4 rounded-full font-bold text-sm tracking-[0.15em] uppercase transition-all duration-300
-                  ${!ip || isLoading || !firstName || !lastName 
+                  ${isLoading || !firstName || !lastName 
                     ? "bg-slate-100 text-slate-400 cursor-not-allowed" 
                     : "bg-blue-900 text-white hover:bg-blue-800 shadow-lg shadow-blue-900/10 hover:shadow-blue-900/20 hover:-translate-y-0.5 active:translate-y-0"}
                 `}

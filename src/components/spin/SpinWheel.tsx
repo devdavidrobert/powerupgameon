@@ -1,37 +1,69 @@
 // src/components/spin/SpinWheel.tsx
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
-import { usePrizes } from "@/hooks/usePrizes";
+import { prizeService } from "@/services/prizeService"; // Direct service to get full objects
 import { submissionService } from "@/services/submissionService";
+import { db } from "@/lib/firebase"; 
+import { collection, getDocs, query, where } from "firebase/firestore";
 import ConfettiEffect from "@/components/shared/ConfettiEffect";
+import type { Prize } from "@/types/prize";
 
-const SEGMENT_COLORS = ["#002060", "#F59E0B", "#F8FAFC", "#334155"];
+// --- Configuration ---
+const SEGMENT_COLORS = ["#002060", "#F59E0B", "#DC2626", "#334155"]; // Steam Blue, Gold, Red, Slate
+const SPIN_DURATION_MS = 5000;
+const ROTATION_LOOPS = 5; 
+const PRIZE_LIMIT = 5; // Max 5 winners per real prize
 
 export default function SpinWheel() {
   const params = useSearchParams();
   const name = params.get("name") || "Challenger";
   const score = Number(params.get("score") || 0);
   const total = Number(params.get("total") || 10);
-  // Retrieve fingerprint from URL to use as our unique ID
-  const fingerprint = params.get("fingerprint") || "";
-  const answers = params.get("answers")?.split(",").map(Number) || [];
+  const sessionId = params.get("sessionId") || "";
+  const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
 
-  const { prizes, loading: loadingPrizes } = usePrizes();
+  // State
+  const [prizes, setPrizes] = useState<Prize[]>([]);
+  const [loading, setLoading] = useState(true);
   const [isSpinning, setIsSpinning] = useState(false);
   const [rotation, setRotation] = useState(0);
   const [prize, setPrize] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [wonPrizeObj, setWonPrizeObj] = useState<Prize | null>(null);
 
-  const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
+  // Load Prizes directly to get the isRealPrize flag
+  useEffect(() => {
+    const unsub = prizeService.subscribe((data) => {
+      // Sort by order and ensure we have data
+      const sorted = data.sort((a, b) => a.order - b.order);
+      setPrizes(sorted);
+      setLoading(false);
+    });
+    return unsub;
+  }, []);
+
+  // --- Logic: Check Inventory ---
+  const getPrizeCounts = async () => {
+    // Fetch all submissions to count winners
+    // (In a high-scale app, you'd want a dedicated 'counters' document)
+    const q = query(collection(db, "submissions"));
+    const snapshot = await getDocs(q);
+    
+    const counts: Record<string, number> = {};
+    snapshot.forEach((doc) => {
+      const pName = doc.data().prize;
+      if (pName && pName !== "pending") {
+        counts[pName] = (counts[pName] || 0) + 1;
+      }
+    });
+    return counts;
+  };
 
   const spin = async () => {
-    // Block if already spinning, prize won, or no fingerprint
-    if (isSpinning || prize) return;
-    
-    if (!fingerprint) {
-      setError("Invalid Session. Please scan the QR code again.");
+    if (isSpinning || prize || !sessionId) {
+      if (!sessionId) setError("Session expired. Please start again.");
       return;
     }
 
@@ -39,217 +71,285 @@ export default function SpinWheel() {
     setError("");
 
     try {
-      // 1. Pre-determine winner (Client-side random)
-      const segmentCount = prizes.length || 4;
-      const winningIndex = Math.floor(Math.random() * segmentCount);
-      const wonPrize = prizes[winningIndex];
-
-      // 2. Create/Verify Submission
-      // This will throw an error if the user isn't registered or has already played
-      // using this fingerprint as the ID.
+      // 1. Create optimistic submission to prevent double-spin
       await submissionService.create({
         fullName: name.toUpperCase(),
-        normalizedName: name.trim().toLowerCase(),
+        normalizedName: name.trim().toLowerCase().replace(/\s+/g, " "),
         score,
         total,
         percentage,
-        prize: "pending", 
-        fingerprint: fingerprint,
+        prize: "pending",
       });
 
-      // 3. Calculate Visual Rotation
-      const segmentAngle = 360 / segmentCount;
-      const segmentCenterAngle = (winningIndex + 0.5) * segmentAngle;
-      const targetBaseRotation = 360 - segmentCenterAngle;
-      const extraSpins = 5 * 360; // 5 full rotations
-      const currentMod = rotation % 360;
-      let rotationNeeded = targetBaseRotation - currentMod;
+      // 2. Determine Valid Winners based on Inventory
+      const currentCounts = await getPrizeCounts();
       
-      if (rotationNeeded < 0) {
-        rotationNeeded += 360;
-      }
-
-      const finalRotation = rotation + extraSpins + rotationNeeded;
-      setRotation(finalRotation);
-
-      // 4. Update Prize after Animation
-      setTimeout(async () => {
-        // Use fingerprint (which is the Doc ID) to update the prize
-        await submissionService.updatePrize(fingerprint, wonPrize);
+      // Filter indices that are "safe" to win
+      const validIndices = prizes.map((p, index) => {
+        // Consolation prizes are always valid
+        if (!p.isRealPrize) return index;
         
-        setPrize(wonPrize);
-        setIsSpinning(false);
+        // Real prizes check limit
+        const count = currentCounts[p.name] || 0;
+        if (count < PRIZE_LIMIT) return index;
 
-        if (wonPrize !== "Nothing") {
-          ConfettiEffect.trigger();
+        // If limit reached, this index is invalid
+        return -1;
+      }).filter(i => i !== -1);
+
+      // If somehow no indices are valid (shouldn't happen if consolations exist), fallback to random
+      const pool = validIndices.length > 0 ? validIndices : prizes.map((_, i) => i);
+      
+      // Select Winner
+      const winningIndex = pool[Math.floor(Math.random() * pool.length)];
+      const wonItem = prizes[winningIndex];
+      const wonPrizeName = wonItem.name;
+
+      // 3. Calculate Geometry for Animation
+      const segmentCount = prizes.length;
+      const segmentAngle = 360 / segmentCount;
+      
+      // Add randomness within the segment so it doesn't always land dead center
+      const variance = (Math.random() - 0.5) * (segmentAngle * 0.8); 
+      
+      // Calculate rotation: We want the winning index at the TOP (270deg or -90deg)
+      // Standard CSS rotation starts at 3 o'clock (0deg).
+      // Logic: Target Angle = - (Index * SegmentAngle) - (Half Segment)
+      const landingAngle = -(winningIndex * segmentAngle) - (segmentAngle / 2);
+      
+      // Add multiple full spins
+      const totalRotation = 360 * ROTATION_LOOPS + landingAngle + variance + 90; // +90 adjusts for top-center pointer
+
+      setRotation(totalRotation);
+
+      // 4. Wait for Animation & Save
+      setTimeout(async () => {
+        try {
+          await submissionService.updatePrize(sessionId, wonPrizeName);
+          setPrize(wonPrizeName);
+          setWonPrizeObj(wonItem);
+
+          if (wonItem.isRealPrize) {
+            ConfettiEffect.trigger();
+          }
+        } catch (e: any) {
+          setError("Failed to save prize. Take a screenshot and contact support.");
+        } finally {
+          setIsSpinning(false);
         }
-      }, 5000); // 5s matches CSS transition
-    } catch (err: any) {
-      console.error("Spin error:", err);
+      }, SPIN_DURATION_MS + 200);
+
+    } catch (e: any) {
+      console.error(e);
+      setError(e.message || "Spin failed. Try again.");
       setIsSpinning(false);
-      // Show the specific error from the service (e.g., "You have already claimed a prize!")
-      setError(err.message || "Unable to process spin.");
     }
   };
 
-  const gradientString = prizes.length > 0
-    ? prizes.map((_, i) => {
+  // --- Styles & Visuals ---
+  const wheelGradient = useMemo(() => {
+    if (!prizes.length) return "#333 0% 100%";
+    return prizes
+      .map((_, i) => {
         const p = 100 / prizes.length;
         return `${SEGMENT_COLORS[i % SEGMENT_COLORS.length]} ${i * p}% ${(i + 1) * p}%`;
-      }).join(", ")
-    : "gray 0% 100%";
+      })
+      .join(", ");
+  }, [prizes]);
 
-  if (loadingPrizes) {
+  if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
-        <div className="animate-pulse flex flex-col items-center gap-4">
-          <div className="h-12 w-12 border-4 border-blue-900 border-t-transparent rounded-full animate-spin"></div>
-          <span className="text-sm font-bold text-blue-900 tracking-widest uppercase">Loading Prize Wheel...</span>
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+        <div className="flex flex-col items-center gap-4">
+          <div className="h-16 w-16 animate-spin rounded-full border-4 border-slate-200 border-t-blue-900"></div>
+          <p className="font-bold uppercase tracking-widest text-slate-500 animate-pulse">Loading Wheel...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="relative flex flex-col items-center justify-start w-full max-w-7xl mx-auto px-4 py-8 min-h-screen">
+    <div className="relative flex min-h-screen flex-col items-center justify-start overflow-hidden bg-gradient-to-br from-slate-100 to-slate-200 px-4 py-8">
       
-      {/* Header Stats */}
-      <div className="w-full max-w-4xl flex flex-col md:flex-row items-center justify-between mb-8 md:mb-12 gap-6 p-6 bg-white/60 backdrop-blur-md rounded-2xl border border-white/60 shadow-lg relative z-20">
-        <div className="flex items-center gap-4">
-             <img src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png" alt="Steam" className="h-10 object-contain" />
-        </div>
-        <div className="flex items-center gap-6 md:gap-12 text-sm font-bold text-slate-600">
-          <div className="text-center md:text-left">
-            <span className="block text-[10px] uppercase text-slate-400 tracking-widest">Challenger</span>
-            <span className="text-slate-900 font-black text-lg">{name}</span>
+      {/* Background Pattern */}
+      <div className="absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:16px_16px] opacity-40 pointer-events-none"></div>
+
+      {/* Stats Header */}
+      <div className="relative z-10 mb-8 flex w-full max-w-4xl flex-col items-center justify-between gap-6 rounded-3xl bg-white/80 p-6 shadow-xl backdrop-blur-md ring-1 ring-slate-900/5 md:flex-row animate-fade-in">
+        <img
+          src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png"
+          alt="Steam"
+          className="h-12 object-contain"
+        />
+        <div className="flex items-center gap-8 text-sm font-bold text-slate-600">
+          <div className="text-center">
+            <span className="block text-[10px] font-extrabold uppercase tracking-widest text-slate-400">Player</span>
+            <span className="text-lg font-black text-slate-800">{name}</span>
           </div>
-          <div className="w-px h-8 bg-slate-300 hidden md:block"></div>
-          <div className="text-center md:text-left">
-            <span className="block text-[10px] uppercase text-slate-400 tracking-widest">Qualification</span>
-            <span className="text-blue-600 font-black text-2xl">{percentage}%</span>
+          <div className="hidden h-10 w-px bg-slate-200 md:block"></div>
+          <div className="text-center">
+            <span className="block text-[10px] font-extrabold uppercase tracking-widest text-slate-400">Score</span>
+            <span className="text-2xl font-black text-blue-600">{percentage}%</span>
           </div>
         </div>
       </div>
 
-      {/* Error Message Display */}
+      {/* Error Toast */}
       {error && (
-        <div className="w-full max-w-lg bg-red-50 border-l-4 border-red-500 text-red-700 px-6 py-4 rounded-r-lg shadow-sm mb-8 animate-fade-in font-medium relative z-20">
+        <div className="relative z-20 mb-6 animate-bounce rounded-lg border-l-4 border-red-500 bg-red-50 px-6 py-3 font-medium text-red-700 shadow-md">
           {error}
         </div>
       )}
 
-      <div className="flex flex-col items-center justify-center gap-12 w-full flex-1 relative z-10">
+      {/* --- WHEEL COMPONENT --- */}
+      <div className="relative z-10 scale-90 md:scale-100 mt-4">
         
-        {/* Wheel Container */}
-        <div className="relative group perspective-1000">
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] bg-blue-900/20 rounded-full blur-3xl -z-10 opacity-0 group-hover:opacity-100 transition-opacity duration-1000"></div>
-
-           {/* Pointer */}
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-6 z-30 drop-shadow-xl">
-            <div className="w-12 h-14 bg-linear-to-b from-red-600 to-red-800 rounded-lg flex items-end justify-center pb-2 relative ring-2 ring-white shadow-lg">
-               <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 w-0 h-0 border-l-10 border-r-10 border-t-14 border-l-transparent border-r-transparent border-t-red-800"></div>
-            </div>
-          </div>
-
-          {/* The Wheel */}
-          <div className="p-3 bg-white rounded-full shadow-2xl shadow-slate-400/50 border-4 border-slate-50">
-            <div
-                className="w-[300px] h-[300px] md:w-[480px] md:h-[480px] rounded-full overflow-hidden border-8 border-slate-100 relative"
-                style={{
-                  background: `conic-gradient(${gradientString})`,
-                  transform: `rotate(${rotation}deg)`,
-                  transition: isSpinning ? "transform 5s cubic-bezier(0.25, 1, 0.5, 1)" : "none",
-                }}
-            >
-                {/* Segments */}
-                {prizes.map((_, i) => (
-                  <div key={i} className="absolute top-0 left-1/2 w-0.5 h-1/2 bg-white/20 origin-bottom -translate-x-1/2" style={{ transform: `rotate(${i * (360 / prizes.length)}deg)` }} />
-                ))}
-                
-                {/* Prize Labels */}
-                {prizes.map((p, i) => {
-                  const angle = i * (360 / prizes.length) + (180 / prizes.length);
-                  return (
-                    <div key={i} className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full pointer-events-none" style={{ transform: `rotate(${angle}deg)` }}>
-                        <div className="h-1/2 flex flex-col justify-start pt-8 md:pt-14 items-center">
-                             <span className="font-black text-[10px] md:text-sm uppercase text-white drop-shadow-[0_2px_2px_rgba(0,0,0,0.5)] tracking-wider text-center w-24 md:w-32 wrap-break-word leading-tight" style={{ transform: 'rotate(90deg)' }}>
-                               {p}
-                             </span>
-                        </div>
-                    </div>
-                  );
-                })}
-            </div>
-          </div>
-
-          {/* Center Hub */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-16 md:w-24 md:h-24 bg-white rounded-full shadow-[0_0_20px_rgba(0,0,0,0.15)] border-[6px] border-slate-50 z-20 flex items-center justify-center">
-            <div className="w-10 h-10 md:w-16 md:h-16 bg-slate-900 rounded-full flex items-center justify-center">
-                <span className="text-[10px] md:text-xs font-black text-white/90">STEAM</span>
-            </div>
+        {/* Pointer (Top Center) */}
+        <div className="absolute left-1/2 top-0 z-40 -translate-x-1/2 -translate-y-6 drop-shadow-xl">
+          <div className="relative h-16 w-14">
+            <div className="absolute inset-0 rounded-b-xl bg-gradient-to-b from-red-600 to-red-900 ring-2 ring-white shadow-lg"></div>
+            {/* Arrow Tip */}
+            <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 border-l-[12px] border-r-[12px] border-t-[18px] border-l-transparent border-r-transparent border-t-red-900"></div>
           </div>
         </div>
 
-        {/* Action Button */}
-        <div className="text-center w-full max-w-sm relative z-20">
-          <button 
-            onClick={spin} 
-            disabled={isSpinning || !!error || !!prize} 
-            className={`
-                w-full py-5 px-8 bg-linear-to-r from-blue-900 via-blue-800 to-blue-900 text-white 
-                text-lg md:text-xl font-black uppercase tracking-[0.2em] rounded-2xl shadow-xl shadow-blue-900/20
-                border-t border-white/20 relative overflow-hidden group
-                ${isSpinning || error || prize ? "opacity-50 cursor-not-allowed grayscale" : "hover:scale-105 hover:shadow-2xl hover:shadow-blue-900/40 active:scale-95"} 
-                transition-all duration-300
-            `}
+        {/* Outer Bezel (Rim) */}
+        <div className="relative flex h-[340px] w-[340px] items-center justify-center rounded-full bg-slate-900 shadow-2xl ring-8 ring-slate-900/10 md:h-[440px] md:w-[440px]">
+          {/* Decorative Lights */}
+          <div className="absolute inset-3 rounded-full border border-dashed border-white/20"></div>
+          {[...Array(12)].map((_, i) => (
+             <div 
+               key={i}
+               className="absolute h-3 w-3 rounded-full bg-yellow-300 shadow-[0_0_10px_2px_rgba(253,224,71,0.6)] animate-pulse"
+               style={{
+                 top: '50%',
+                 left: '50%',
+                 transform: `rotate(${i * 30}deg) translate(162px) rotate(-${i * 30}deg)`, // Position lights on rim
+                 animationDelay: `${i * 0.1}s`
+               }}
+             />
+          ))}
+
+          {/* Rotating Wheel */}
+          <div
+            className="relative h-[300px] w-[300px] overflow-hidden rounded-full border-[6px] border-white bg-white shadow-inner md:h-[400px] md:w-[400px]"
+            style={{
+              background: `conic-gradient(${wheelGradient})`,
+              transform: `rotate(${rotation}deg)`,
+              transition: isSpinning 
+                ? `transform ${SPIN_DURATION_MS}ms cubic-bezier(0.15, 0.85, 0.35, 1.05)` // Bouncy/Realistic curve
+                : "none",
+            }}
           >
-            <span className="relative z-10">{isSpinning ? "Selecting Prize..." : prize ? "Claim Your Prize" : "Spin the Wheel"}</span>
-            {!isSpinning && !prize && !error && (
-              <div className="absolute inset-0 bg-white/20 -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-in-out skew-x-12"></div>
-            )}
-          </button>
-          
-          {!isSpinning && !prize && (
-            <p className="mt-4 text-[10px] text-slate-400 font-bold uppercase tracking-widest">
-              Official Steam Energy Challenge
-            </p>
-          )}
+            {/* Center Shadow */}
+            <div className="absolute inset-0 rounded-full shadow-[inset_0_0_40px_rgba(0,0,0,0.3)] pointer-events-none"></div>
+
+            {/* Segments Text */}
+            {prizes.map((p, i) => {
+              const sliceAngle = 360 / prizes.length;
+              const rotateAngle = i * sliceAngle + sliceAngle / 2;
+              
+              return (
+                <div
+                  key={i}
+                  className="absolute left-0 top-0 flex h-full w-full items-start justify-center pt-6 md:pt-10"
+                  style={{ transform: `rotate(${rotateAngle}deg)` }}
+                >
+                  <span 
+                    className="max-w-[80px] text-center text-[10px] md:text-sm font-black uppercase leading-tight tracking-wider text-white drop-shadow-md"
+                    style={{ textShadow: '0 2px 0 rgba(0,0,0,0.2)' }}
+                  >
+                    {p.name}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Center Cap */}
+          <div className="absolute left-1/2 top-1/2 z-30 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-gradient-to-br from-white to-slate-200 shadow-2xl ring-4 ring-slate-100 md:h-24 md:w-24">
+            <span className="text-xl font-black italic tracking-tighter text-blue-900 md:text-2xl">
+              STEAM
+            </span>
+          </div>
         </div>
       </div>
 
-      {/* Prize Modal */}
-      {prize && (
-        <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-md animate-fade-in">
-             <div className="bg-white rounded-3xl p-2 md:p-3 w-full max-w-md shadow-2xl animate-[fadeIn_0.5s_ease-out_forwards,scaleIn_0.5s_ease-out_forwards] border border-white/20">
-                <div className="bg-linear-to-br from-slate-50 to-blue-50 border border-slate-100 rounded-2xl p-8 md:p-12 text-center flex flex-col items-center gap-6 relative overflow-hidden">
-                    
-                    <div className="absolute top-0 left-0 w-full h-full opacity-5 pointer-events-none bg-[radial-gradient(circle_at_center,var(--tw-gradient-stops))] from-blue-900 via-transparent to-transparent"></div>
+      {/* Trigger Button */}
+      <button
+        onClick={spin}
+        disabled={isSpinning || !!prize}
+        className={`
+          relative mt-12 overflow-hidden rounded-full px-16 py-6 text-xl font-black uppercase tracking-widest text-white shadow-2xl transition-all
+          ${isSpinning || prize 
+            ? "cursor-not-allowed bg-slate-400 opacity-80 scale-95" 
+            : "bg-gradient-to-r from-blue-800 to-blue-950 hover:scale-105 hover:shadow-blue-900/40 active:scale-95 ring-4 ring-blue-900/20"
+          }
+        `}
+      >
+        <span className="relative z-10 flex items-center gap-3">
+          {isSpinning && (
+             <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+          )}
+          {isSpinning ? "Spinning..." : prize ? "Prize Claimed" : "Spin to Win"}
+        </span>
+      </button>
 
-                    <div className="w-24 h-24 bg-green-100 text-green-600 rounded-full flex items-center justify-center mb-2 shadow-inner ring-8 ring-green-50">
-                        <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
-                    </div>
-                    
-                    <div className="space-y-2 z-10">
-                        <h3 className="text-sm font-bold text-slate-400 uppercase tracking-[0.2em]">You've Successfully entered the Grand Draw!</h3>
-                        <h2 className="text-4xl md:text-5xl font-black text-slate-900 leading-none drop-shadow-sm">{prize}</h2>
-                    </div>
+      {/* --- RESULT MODAL --- */}
+      {prize && wonPrizeObj && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 p-4 backdrop-blur-sm animate-in fade-in duration-300">
+          <div className="w-full max-w-md scale-100 overflow-hidden rounded-3xl bg-white shadow-2xl animate-in zoom-in-95 duration-300">
+            
+            {/* Header / Icon */}
+            <div className={`flex flex-col items-center justify-center p-8 pb-4 text-center bg-gradient-to-b ${
+                 wonPrizeObj.isRealPrize 
+                 ? "from-blue-50 to-white" 
+                 : "from-amber-50 to-white"
+            }`}>
+               <div className={`flex h-24 w-24 items-center justify-center rounded-full text-5xl shadow-lg ring-8 mb-4 ${
+                 wonPrizeObj.isRealPrize 
+                 ? "bg-blue-100 text-blue-600 ring-blue-50" 
+                 : "bg-amber-100 text-amber-600 ring-amber-50"
+               }`}>
+                 {wonPrizeObj.isRealPrize ? '🎉' : '🎁'}
+               </div>
+               
+               <h2 className="text-3xl font-black text-slate-900 leading-none uppercase tracking-tight">
+                {wonPrizeObj.isRealPrize ? "Congratulations!" : "Great Job!"}
+              </h2>
+            </div>
 
-                    <div className="w-full bg-white p-6 rounded-xl border-2 border-slate-100 shadow-sm mt-4 relative z-10">
-                        <p className="text-xs font-bold text-slate-500 uppercase tracking-wide leading-relaxed">
-                            {prize === "Nothing" 
-                                ? "Not every spin is a win, but you're still a champion! Grab a Steam Energy drink and try again later." 
-                                : "Take a screenshot of this screen immediately and show it to our Power team once you're selected as a winner in the grand draw!"}
-                        </p>
-                    </div>
+            <div className="space-y-6 px-8 py-4 text-center">
+              <div>
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">You Landed On</p>
+                <p className={`text-2xl font-black ${wonPrizeObj.isRealPrize ? "text-blue-600" : "text-slate-700"}`}>
+                    {wonPrizeObj.name}
+                </p>
+              </div>
+              
+              <div className="rounded-2xl bg-slate-50 p-5 text-sm font-medium text-slate-600 leading-relaxed border border-slate-100">
+                 {wonPrizeObj.isRealPrize ? (
+                    <span>
+                       Please <strong>screenshot this screen</strong> immediately and show it to our team to claim your prize!
+                    </span>
+                 ) : (
+                    <span className="text-amber-700 font-bold">
+                       Thank you for your participation.<br/>Happy Holidays!
+                    </span>
+                 )}
+              </div>
+            </div>
 
-                    <button 
-                        onClick={() => window.location.href = '/'} 
-                        className="mt-4 text-xs font-bold text-blue-900 uppercase tracking-widest hover:text-blue-700 underline underline-offset-8 z-10"
-                    >
-                        Return to Home
-                    </button>
-                </div>
-             </div>
+            {/* Footer Buttons */}
+            <div className="flex gap-3 bg-slate-50 p-6 border-t border-slate-100">
+              <button 
+                onClick={() => window.location.href = "/"}
+                className="w-full rounded-xl bg-blue-900 text-white py-4 font-bold uppercase tracking-widest shadow-lg shadow-blue-900/20 hover:bg-blue-800 transition hover:-translate-y-1"
+              >
+                Back to Home
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

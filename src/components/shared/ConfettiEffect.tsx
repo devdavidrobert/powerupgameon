@@ -1,9 +1,7 @@
 // src/components/shared/ConfettiEffect.tsx
 import confetti from "canvas-confetti";
 
-export default function ConfettiEffect() {
-  return null; // Invisible component
-}
+const ConfettiEffect = () => null;
 
 ConfettiEffect.trigger = () => {
   const duration = 4000;
@@ -14,3 +12,5 @@ ConfettiEffect.trigger = () => {
     if (Date.now() < end) requestAnimationFrame(frame);
   })();
 };
+
+export default ConfettiEffect; // ← Now works everywhere

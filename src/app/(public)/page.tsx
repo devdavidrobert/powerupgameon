@@ -8,15 +8,16 @@ import QuizBoard from "@/components/home/QuizBoard";
 import StepperHeader from "@/components/home/StepperHeader";
 import { useQuestions } from "@/hooks/useQuestions";
 import { useRegistration } from "@/services/registrationService";
+import { getSessionId } from "@/lib/session";
 
 export default function Home() {
   const router = useRouter();
-  const { questions } = useQuestions();
+  const { questions, loading: loadingQuestions } = useQuestions();
   const [stage, setStage] = useState<"name" | "quiz">("name");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [answers, setAnswers] = useState<number[]>([]);
-  const { registerAndStart, isLoading, ip } = useRegistration();
+  const { registerAndStart, isLoading } = useRegistration();
 
   useEffect(() => {
     if (questions.length > 0) {
@@ -26,32 +27,47 @@ export default function Home() {
 
   const startQuiz = async () => {
     const success = await registerAndStart(firstName, lastName);
-    if (success) {
-      setStage("quiz");
-    }
+    if (success) setStage("quiz");
   };
 
   const goToSpin = () => {
-    const score = answers.filter((a, i) => a === questions[i]?.correctIndex).length;
+    const score = answers.reduce((sum, ans, i) => 
+      ans === questions[i]?.correctIndex ? sum + 1 : sum, 0
+    );
     const percentage = Math.round((score / questions.length) * 100);
 
     if (percentage < 75) {
-      alert(`Score: ${percentage}%. You need at least 75% to unlock the wheel!`);
+      alert(`You scored ${percentage}%. You need at least 75% to spin the wheel!`);
       return;
     }
 
-    const fingerprint = localStorage.getItem("steam_fingerprint");
-    if (!fingerprint) {
-      alert("Session expired. Please restart.");
+    const sessionId = getSessionId();
+    if (!sessionId) {
+      alert("Session expired. Please refresh the page.");
       return;
     }
 
-    const fullName = `${firstName} ${lastName}`.trim();
+    const fullName = `${firstName.trim()} ${lastName.trim()}`;
 
     router.push(
-      `/spin?name=${encodeURIComponent(fullName)}&score=${score}&total=${questions.length}&fingerprint=${fingerprint}&answers=${answers.join(",")}`
+      `/spin?name=${encodeURIComponent(fullName)}` +
+      `&score=${score}` +
+      `&total=${questions.length}` +
+      `&sessionId=${sessionId}` +
+      `&answers=${answers.join(",")}`
     );
   };
+
+  if (loadingQuestions) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="text-center">
+          <div className="h-12 w-12 border-4 border-blue-900 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-slate-600 font-bold uppercase tracking-widest">Loading Challenge...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen relative overflow-hidden bg-slate-50">
@@ -72,7 +88,6 @@ export default function Home() {
               setLastName={setLastName}
               startQuiz={startQuiz}
               isLoading={isLoading}
-              ip={ip}
             />
           )}
           {stage === "quiz" && (
@@ -86,11 +101,7 @@ export default function Home() {
         </main>
 
         <footer className="py-6 text-center">
-          <img
-            src="https://kenafricbev.com/assets/images/KENAFRIC%20BLACK%20LOGO.png"
-            alt="Kenafric"
-            className="h-10 mx-auto"
-          />
+          <img src="https://kenafricbev.com/assets/images/KENAFRIC%20BLACK%20LOGO.png" alt="Kenafric" className="h-10 mx-auto" />
         </footer>
       </div>
     </div>
