@@ -54,7 +54,7 @@ export default function Home() {
     );
     const percentage = Math.round((score / questions.length) * 100);
 
-    if (percentage < 75) {
+    if (percentage < 100) {
       alert(`You scored ${percentage}%. You need at least 75% to spin the wheel!`);
       return;
     }
