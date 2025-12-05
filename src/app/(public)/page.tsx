@@ -1,3 +1,4 @@
+// src/app/(public)/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
@@ -7,7 +8,6 @@ import QuizBoard from "@/components/home/QuizBoard";
 import StepperHeader from "@/components/home/StepperHeader";
 import { useQuestions } from "@/hooks/useQuestions";
 import { useRegistration } from "@/services/registrationService";
-import { getPersistedFingerprint } from "@/lib/fingerprint";
 
 export default function Home() {
   const router = useRouter();
@@ -18,14 +18,6 @@ export default function Home() {
   const [answers, setAnswers] = useState<number[]>([]);
   const { registerAndStart, isLoading, ip } = useRegistration();
 
-  // Initialize fingerprint once
-  useEffect(() => {
-    if (!localStorage.getItem("steam_fingerprint")) {
-      const fp = getPersistedFingerprint();
-      if (fp) localStorage.setItem("steam_fingerprint", fp);
-    }
-  }, []);
-
   useEffect(() => {
     if (questions.length > 0) {
       setAnswers(new Array(questions.length).fill(-1));
@@ -33,14 +25,10 @@ export default function Home() {
   }, [questions]);
 
   const startQuiz = async () => {
-    const fingerprint = getPersistedFingerprint();
-    if (!fingerprint) {
-      alert("Unable to verify device identity. Please refresh the page.");
-      return;
+    const success = await registerAndStart(firstName, lastName);
+    if (success) {
+      setStage("quiz");
     }
-
-    const success = await registerAndStart(firstName, lastName, fingerprint);
-    if (success) setStage("quiz");
   };
 
   const goToSpin = () => {
@@ -48,15 +36,20 @@ export default function Home() {
     const percentage = Math.round((score / questions.length) * 100);
 
     if (percentage < 75) {
-      alert(`Score: ${percentage}%. You need 75% to unlock the spin.`);
+      alert(`Score: ${percentage}%. You need at least 75% to unlock the wheel!`);
       return;
     }
 
-    const fingerprint = getPersistedFingerprint();
+    const fingerprint = localStorage.getItem("steam_fingerprint");
+    if (!fingerprint) {
+      alert("Session expired. Please restart.");
+      return;
+    }
+
     const fullName = `${firstName} ${lastName}`.trim();
 
     router.push(
-      `/spin?name=${encodeURIComponent(fullName)}&score=${score}&total=${questions.length}&fingerprint=${fingerprint}`
+      `/spin?name=${encodeURIComponent(fullName)}&score=${score}&total=${questions.length}&fingerprint=${fingerprint}&answers=${answers.join(",")}`
     );
   };
 
