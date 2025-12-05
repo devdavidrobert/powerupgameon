@@ -28,7 +28,7 @@ export default function IdentityForm({
           />
           <div className="space-y-1">
             <h1 className="text-lg font-bold text-slate-900 tracking-tight uppercase border-b-2 border-yellow-400 pb-1 inline-block">
-              Player Registration V6
+              Player Registration V7
             </h1>
             <p className="text-slate-500 text-xs font-medium tracking-wide mt-2">
               ENTER YOUR OFFICIAL NAME TO BEGIN
