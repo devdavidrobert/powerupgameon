@@ -1,4 +1,6 @@
 // src/lib/fingerprint.ts
+import { generateUUID } from './utils'; // Import the polyfill
+
 export const generateFingerprint = (): string => {
   if (typeof window === "undefined") return "";
 
@@ -12,7 +14,7 @@ export const generateFingerprint = (): string => {
     ctx.fillText("steam-fingerprint-v4", 2, 2);
     canvasData = canvas.toDataURL();
   } else {
-    canvasData = `no-canvas_${crypto.randomUUID()}`;
+    canvasData = `no-canvas_${generateUUID()}`; // Use polyfill
   }
 
   const data = [

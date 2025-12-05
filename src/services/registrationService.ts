@@ -8,6 +8,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { generateFingerprint, confirmFingerprintPersisted } from "@/lib/fingerprint";
+import { generateUUID } from "@/lib/utils"; // Import the polyfill
 
 const normalizeName = (name: string) =>
   name.trim().toLowerCase().replace(/\s+/g, " ");
@@ -58,7 +59,7 @@ export function useRegistration() {
 
       // 3. Atomic registration using batch
       const batch = writeBatch(db);
-      const newToken = crypto.randomUUID();
+      const newToken = generateUUID(); // Use polyfill
 
       // Save session token early (for spin page)
       localStorage.setItem("steam_session_token", newToken);
