@@ -203,7 +203,7 @@ export default function SpinWheel() {
                 transition-all duration-300
             `}
           >
-            <span className="relative z-10">{isSpinning ? "Selecting Prize..." : prize ? "Claim Your Prize" : "Unlock Your Reward"}</span>
+            <span className="relative z-10">{isSpinning ? "Selecting Prize..." : prize ? "Claim Your Prize" : "Spin the Wheel"}</span>
             {!isSpinning && !prize && !error && (
               <div className="absolute inset-0 bg-white/20 -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-in-out skew-x-12"></div>
             )}
