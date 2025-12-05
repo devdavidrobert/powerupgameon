@@ -1,12 +1,11 @@
 // src/services/submissionService.ts
 import { db } from "@/lib/firebase";
-import { 
-  doc, 
-  setDoc, 
-  getDoc, 
-  updateDoc, 
-  serverTimestamp, 
-  DocumentReference 
+import {
+  doc,
+  setDoc,
+  getDoc,
+  updateDoc,
+  serverTimestamp,
 } from "firebase/firestore";
 
 export const submissionService = {
@@ -18,40 +17,38 @@ export const submissionService = {
     prize: string;
     fingerprint: string;
     normalizedName: string;
-  }): Promise<DocumentReference> => {
+  }) => {
     const { fingerprint } = data;
 
-    // 1. Check Registration by ID (Gatekeeper 1)
-    // Since registration now uses fingerprint as ID, we check directly
     const regRef = doc(db, "registrations", fingerprint);
-    const regSnap = await getDoc(regRef);
+    const submissionRef = doc(db, "submissions", fingerprint);
+
+    const [regSnap, subSnap] = await Promise.all([
+      getDoc(regRef),
+      getDoc(submissionRef),
+    ]);
 
     if (!regSnap.exists()) {
-      throw new Error("No registration found. Please register to play.");
+      throw new Error("No registration found. Please register first.");
     }
 
-    // 2. Check Submission by ID (Gatekeeper 2)
-    const submissionRef = doc(db, "submissions", fingerprint);
-    const submissionDoc = await getDoc(submissionRef);
-
-    if (submissionDoc.exists()) {
-      throw new Error("You have already claimed a prize!");
+    if (subSnap.exists()) {
+      throw new Error("You have already claimed your prize!");
     }
 
-    // 3. Create Submission
     await setDoc(submissionRef, {
       ...data,
       submittedAt: serverTimestamp(),
-      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
+      userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "unknown",
     });
 
     return submissionRef;
   },
 
   updatePrize: async (id: string, prize: string) => {
-    await updateDoc(doc(db, "submissions", id), { 
-      prize, 
-      status: "completed" 
+    await updateDoc(doc(db, "submissions", id), {
+      prize,
+      status: "completed",
     });
   },
 };
