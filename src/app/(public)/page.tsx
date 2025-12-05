@@ -9,6 +9,9 @@ import StepperHeader from "@/components/home/StepperHeader";
 import { useQuestions } from "@/hooks/useQuestions";
 import { useRegistration } from "@/services/registrationService";
 import { getSessionId } from "@/lib/session";
+// 1. Import Auth functions
+import { signInAnonymously } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 
 export default function Home() {
   const router = useRouter();
@@ -19,18 +22,33 @@ export default function Home() {
   const [answers, setAnswers] = useState<number[]>([]);
   const { registerAndStart, isLoading } = useRegistration();
 
+  // 2. Add this Effect to sign in the user immediately
+  useEffect(() => {
+    const initAuth = async () => {
+      try {
+        await signInAnonymously(auth);
+      } catch (error) {
+        console.error("Auth failed:", error);
+      }
+    };
+    initAuth();
+  }, []);
+
   useEffect(() => {
     if (questions.length > 0) {
       setAnswers(new Array(questions.length).fill(-1));
     }
   }, [questions]);
 
+  // ... rest of your code ...
+  
   const startQuiz = async () => {
     const success = await registerAndStart(firstName, lastName);
     if (success) setStage("quiz");
   };
 
   const goToSpin = () => {
+    // ... existing logic ...
     const score = answers.reduce((sum, ans, i) => 
       ans === questions[i]?.correctIndex ? sum + 1 : sum, 0
     );
@@ -59,6 +77,7 @@ export default function Home() {
   };
 
   if (loadingQuestions) {
+    // ... existing loading UI ...
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="text-center">
@@ -70,40 +89,41 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen relative overflow-hidden bg-slate-50">
-      <div className="fixed inset-0 pointer-events-none z-0">
-        <div className="absolute top-[-10%] right-[-5%] w-[500px] h-[500px] rounded-full bg-gradient-to-br from-blue-100 to-purple-100 blur-[80px] opacity-60" />
-        <div className="absolute bottom-[-10%] left-[-5%] w-[600px] h-[600px] rounded-full bg-gradient-to-tr from-yellow-100 to-orange-100 blur-[80px] opacity-60" />
-      </div>
-
-      <div className="relative z-10 pb-12 flex flex-col min-h-screen">
-        <StepperHeader stage={stage} questions={questions} answers={answers} />
-
-        <main className="flex-1 flex flex-col justify-center w-full max-w-5xl mx-auto px-4 sm:px-6">
-          {stage === "name" && (
-            <IdentityForm
-              firstName={firstName}
-              setFirstName={setFirstName}
-              lastName={lastName}
-              setLastName={setLastName}
-              startQuiz={startQuiz}
-              isLoading={isLoading}
-            />
-          )}
-          {stage === "quiz" && (
-            <QuizBoard
-              questions={questions}
-              answers={answers}
-              setAnswers={setAnswers}
-              goToSpin={goToSpin}
-            />
-          )}
-        </main>
-
-        <footer className="py-6 text-center">
-          <img src="https://kenafricbev.com/assets/images/KENAFRIC%20BLACK%20LOGO.png" alt="Kenafric" className="h-10 mx-auto" />
-        </footer>
-      </div>
-    </div>
+     // ... existing JSX ...
+     <div className="min-h-screen relative overflow-hidden bg-slate-50">
+       <div className="fixed inset-0 pointer-events-none z-0">
+         <div className="absolute top-[-10%] right-[-5%] w-[500px] h-[500px] rounded-full bg-gradient-to-br from-blue-100 to-purple-100 blur-[80px] opacity-60" />
+         <div className="absolute bottom-[-10%] left-[-5%] w-[600px] h-[600px] rounded-full bg-gradient-to-tr from-yellow-100 to-orange-100 blur-[80px] opacity-60" />
+       </div>
+ 
+       <div className="relative z-10 pb-12 flex flex-col min-h-screen">
+         <StepperHeader stage={stage} questions={questions} answers={answers} />
+ 
+         <main className="flex-1 flex flex-col justify-center w-full max-w-5xl mx-auto px-4 sm:px-6">
+           {stage === "name" && (
+             <IdentityForm
+               firstName={firstName}
+               setFirstName={setFirstName}
+               lastName={lastName}
+               setLastName={setLastName}
+               startQuiz={startQuiz}
+               isLoading={isLoading}
+             />
+           )}
+           {stage === "quiz" && (
+             <QuizBoard
+               questions={questions}
+               answers={answers}
+               setAnswers={setAnswers}
+               goToSpin={goToSpin}
+             />
+           )}
+         </main>
+ 
+         <footer className="py-6 text-center">
+           <img src="https://kenafricbev.com/assets/images/KENAFRIC%20BLACK%20LOGO.png" alt="Kenafric" className="h-10 mx-auto" />
+         </footer>
+       </div>
+     </div>
   );
 }

@@ -17,7 +17,15 @@ export function useRegistration() {
     setIsLoading(true);
     const fullName = `${firstName.trim()} ${lastName.trim()}`;
     const normalized = normalizeName(fullName);
-    const sessionId = getSessionId(); // ← This is now your "device ID"
+    
+    // Safety check: Ensure getSessionId didn't fail
+    let sessionId = "";
+    try {
+        sessionId = getSessionId(); 
+    } catch(e) {
+        // Fallback for strict privacy modes
+        sessionId = generateUUID(); 
+    }
 
     try {
       const sessionRef = doc(db, "sessions", sessionId);
@@ -64,11 +72,22 @@ export function useRegistration() {
 
       await batch.commit();
 
-      localStorage.setItem("steam_session_token", generateUUID());
+      // WRAP THIS IN TRY/CATCH: Don't fail the whole registration if LocalStorage fails
+      try {
+        localStorage.setItem("steam_session_token", generateUUID());
+      } catch (storageError) {
+        console.warn("Could not save session token to local storage (Private Mode?)");
+      }
+
       return true;
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert("Registration failed. Try again.");
+      // Give more specific errors
+      if (err.code === 'permission-denied') {
+        alert("System busy. Please refresh the page and try again."); // Auth error
+      } else {
+        alert("Registration failed. Please check your internet connection.");
+      }
       return false;
     } finally {
       setIsLoading(false);
