@@ -13,18 +13,24 @@ const generateFingerprint = () => {
   if (typeof document === 'undefined') return "";
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
-  if (!ctx) return "no-canvas";
-  ctx.textBaseline = "top";
-  ctx.font = "14px Arial";
-  ctx.fillText("steam-fingerprint-v2", 2, 2);
+  let canvasData = "";
+  if (ctx) {
+    ctx.textBaseline = "top";
+    ctx.font = "14px Arial";
+    ctx.fillText("steam-fingerprint-v3", 2, 2);
+    canvasData = canvas.toDataURL();
+  } else {
+    canvasData = "no-canvas_" + crypto.randomUUID();
+  }
   return btoa(
     [
       navigator.userAgent,
       navigator.language,
       screen.width + "x" + screen.height,
       screen.colorDepth,
+      screen.pixelDepth,
       new Date().getTimezoneOffset(),
-      canvas.toDataURL(),
+      canvasData,
     ].join("|")
   ).slice(0, 128);
 };
