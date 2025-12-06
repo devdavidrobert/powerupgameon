@@ -8,10 +8,11 @@ import QuizBoard from "@/components/home/QuizBoard";
 import StepperHeader from "@/components/home/StepperHeader";
 import { useQuestions } from "@/hooks/useQuestions";
 import { useRegistration } from "@/services/registrationService";
-import { submissionService } from "@/services/submissionService"; // Import submission service
+import { submissionService } from "@/services/submissionService";
 import { getSessionId } from "@/lib/session";
 import { signInAnonymously } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase"; // Added db import
+import { doc, onSnapshot } from "firebase/firestore"; // Added firestore imports
 
 export default function Home() {
   const router = useRouter();
@@ -27,7 +28,12 @@ export default function Home() {
   const [showLostModal, setShowLostModal] = useState(false);
   const [finalScore, setFinalScore] = useState(0);
 
-  // 1. Auth Init
+  // --- START TIME LOGIC ---
+  const [startTime, setStartTime] = useState<Date | null>(null);
+  const [now, setNow] = useState(new Date());
+  const [loadingSettings, setLoadingSettings] = useState(true);
+
+  // 1. Auth Init & Settings Fetch
   useEffect(() => {
     const initAuth = async () => {
       try {
@@ -37,6 +43,24 @@ export default function Home() {
       }
     };
     initAuth();
+
+    // Subscribe to Start Time Settings
+    const unsubSettings = onSnapshot(doc(db, "settings", "general"), (snapshot) => {
+        if (snapshot.exists() && snapshot.data().challengeStartTime) {
+            setStartTime(snapshot.data().challengeStartTime.toDate());
+        } else {
+            setStartTime(null);
+        }
+        setLoadingSettings(false);
+    });
+
+    // Timer for Countdown
+    const timer = setInterval(() => setNow(new Date()), 1000);
+
+    return () => {
+        unsubSettings();
+        clearInterval(timer);
+    };
   }, []);
 
   // 2. Initialize Answers
@@ -70,21 +94,18 @@ export default function Home() {
     const fullName = `${firstName.trim()} ${lastName.trim()}`;
 
     // 2. Handle Logic
-    // Condition: Must score 100% to spin
     if (percentage < 100) {
       setIsSubmitting(true);
       try {
-        // Submit "Failed" Attempt IMMEDIATELY here
         await submissionService.create({
           fullName: fullName.toUpperCase(),
           normalizedName: fullName.trim().toLowerCase().replace(/\s+/g, " "),
           score,
           total: questions.length,
           percentage,
-          prize: "Nothing", // No prize for low scores
+          prize: "Nothing",
         });
         
-        // Show Lost Modal
         setShowLostModal(true);
       } catch (e: any) {
         console.error(e);
@@ -93,10 +114,6 @@ export default function Home() {
         setIsSubmitting(false);
       }
     } else {
-      // Success (100%): Redirect to Spin
-      // NOTE: We do NOT create the submission here. 
-      // The SpinWheel component will handle the creation of the submission record
-      // to ensure the prize logic is tied to the spin animation start.
       router.push(
         `/spin?name=${encodeURIComponent(fullName)}` +
         `&score=${score}` +
@@ -106,12 +123,55 @@ export default function Home() {
     }
   };
 
-  if (loadingQuestions) {
+  if (loadingQuestions || loadingSettings) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="text-center">
           <div className="h-12 w-12 border-4 border-blue-900 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
           <p className="text-slate-600 font-bold uppercase tracking-widest">Loading Challenge...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // --- BLOCKED STATE (COMING SOON) ---
+  if (startTime && now < startTime) {
+    return (
+      <div className="min-h-screen relative overflow-hidden bg-slate-50 flex items-center justify-center p-4">
+        {/* Background Blobs */}
+        <div className="fixed inset-0 pointer-events-none z-0">
+          <div className="absolute top-[-10%] right-[-5%] w-[500px] h-[500px] rounded-full bg-gradient-to-br from-blue-100 to-purple-100 blur-[80px] opacity-60" />
+          <div className="absolute bottom-[-10%] left-[-5%] w-[600px] h-[600px] rounded-full bg-gradient-to-tr from-yellow-100 to-orange-100 blur-[80px] opacity-60" />
+        </div>
+
+        <div className="relative z-10 w-full max-w-lg bg-white/80 backdrop-blur-md border border-slate-200 shadow-xl rounded-2xl p-10 text-center animate-fade-in">
+             <img 
+                src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png" 
+                alt="Steam Energy" 
+                className="h-20 object-contain mx-auto mb-8"
+            />
+            
+            <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
+                Coming Soon
+            </h1>
+            <p className="text-slate-500 font-bold uppercase tracking-widest text-xs mb-8">
+                The challenge will be starting soon.
+            </p>
+
+            <div className="bg-slate-900 text-white rounded-xl p-6 mb-8 shadow-lg shadow-blue-900/20">
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Be Ready At:</p>
+                <p className="text-xl md:text-2xl font-bold text-yellow-400">
+                    {startTime.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}
+                </p>
+                <p className="text-3xl md:text-4xl font-black mt-2">
+                    {startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </p>
+            </div>
+            
+            <div className="flex items-center justify-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-wider">
+               <span className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></span>
+               System Standby
+            </div>
         </div>
       </div>
     );

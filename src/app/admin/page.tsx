@@ -1,3 +1,4 @@
+// src/app/admin/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
@@ -125,7 +126,19 @@ export default function AdminPage() {
         
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             
-            {/* Registrations Module (NEW) */}
+            {/* Settings Module (NEW) */}
+            <a href="/admin/settings" className="group bg-white p-6 border border-slate-200 shadow-sm hover:shadow-lg hover:border-slate-800 transition-all duration-300">
+                <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mb-6 group-hover:bg-slate-800 transition-colors">
+                    <svg className="w-6 h-6 text-slate-600 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                </div>
+                <h3 className="text-lg font-bold text-slate-900 uppercase tracking-wide mb-2 group-hover:text-slate-800">Settings</h3>
+                <p className="text-xs text-slate-500">Manage start time and game configuration.</p>
+                <div className="mt-6 flex items-center text-xs font-bold text-slate-800 uppercase tracking-wider opacity-0 group-hover:opacity-100 transition-opacity transform translate-y-2 group-hover:translate-y-0">
+                    Configure →
+                </div>
+            </a>
+
+            {/* Registrations Module */}
             <a href="/admin/registrations" className="group bg-white p-6 border border-slate-200 shadow-sm hover:shadow-lg hover:border-purple-600 transition-all duration-300">
                 <div className="w-12 h-12 bg-purple-50 rounded-full flex items-center justify-center mb-6 group-hover:bg-purple-600 transition-colors">
                     <svg className="w-6 h-6 text-purple-700 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
