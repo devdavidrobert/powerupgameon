@@ -10,7 +10,6 @@ import ConfettiEffect from "@/components/shared/ConfettiEffect";
 import type { Prize } from "@/types/prize";
 
 // --- Configuration ---
-// Steam Energy Theme: Deep Navy, Energizing Gold, and Clean White
 const SEGMENT_COLORS = ["#002060", "#F59E0B", "#FFFFFF"]; 
 const SPIN_DURATION_MS = 5000;
 const ROTATION_LOOPS = 5; 
@@ -36,7 +35,6 @@ export default function SpinWheel() {
   // Load Prizes
   useEffect(() => {
     const unsub = prizeService.subscribe((data) => {
-      // Sort prizes by order
       const sorted = data.sort((a, b) => a.order - b.order);
       setPrizes(sorted);
       setLoading(false);
@@ -80,26 +78,37 @@ export default function SpinWheel() {
         prize: "pending",
       });
 
-      // 2. Check Inventory & Select Winner
+      // 2. Check Inventory & Select Winner — FIXED & SAFE VERSION
       const currentCounts = await getPrizeCounts();
-      
-      const validIndices = prizes.map((p, index) => {
-        if (!p.isRealPrize) return index; 
-        const count = currentCounts[p.name] || 0;
-        if (count < REAL_PRIZE_LIMIT) return index; 
-        return -1;
-      }).filter(i => i !== -1);
 
-      const safePool = validIndices.length > 0 ? validIndices : prizes.map((_, i) => i);
-      const winningIndex = safePool[Math.floor(Math.random() * safePool.length)];
-      const wonItem = prizes[winningIndex];
+      const availablePrizes = prizes
+        .map((p, index) => ({ prize: p, index }))
+        .filter(({ prize }) => {
+          if (!prize.isRealPrize) return true; // consolation prizes always allowed
+          const count = currentCounts[prize.name] || 0;
+          return count < REAL_PRIZE_LIMIT;
+        });
 
-      // 3. Calculate Rotation
+      // If somehow nothing is available, fall back to consolation only
+      const finalPool = availablePrizes.length > 0
+        ? availablePrizes
+        : prizes
+            .map((p, i) => (!p.isRealPrize ? { prize: p, index: i } : null))
+            .filter(Boolean) as { prize: Prize; index: number }[];
+
+      if (finalPool.length === 0) {
+        throw new Error("No prizes configured!");
+      }
+
+      const winningEntry = finalPool[Math.floor(Math.random() * finalPool.length)];
+      const winningIndex = winningEntry.index;
+      const wonItem = winningEntry.prize;
+
+      // 3. Calculate Rotation (unchanged)
       const segmentCount = prizes.length;
       const segmentAngle = 360 / segmentCount;
-      const variance = (Math.random() - 0.5) * (segmentAngle * 0.8); 
+      const variance = (Math.random() - 0.5) * (segmentAngle * 0.8);
       
-      // Calculate angle to rotate to the center of the winning slice
       const winningAngle = (winningIndex * segmentAngle) + (segmentAngle / 2);
       const loops = 360 * ROTATION_LOOPS;
       const finalRotation = loops - winningAngle + variance;
@@ -136,7 +145,6 @@ export default function SpinWheel() {
     return prizes
       .map((_, i) => {
         const p = 100 / prizes.length;
-        // Cycle through the 3 colors
         return `${SEGMENT_COLORS[i % SEGMENT_COLORS.length]} ${i * p}% ${(i + 1) * p}%`;
       })
       .join(", ");
@@ -196,12 +204,10 @@ export default function SpinWheel() {
               const colorIndex = i % SEGMENT_COLORS.length;
               const currentColor = SEGMENT_COLORS[colorIndex];
               
-              // Light Background Detection: Gold (#F59E0B) or White (#FFFFFF)
               const isLightBackground = currentColor === "#F59E0B" || currentColor === "#FFFFFF";
               const textColor = isLightBackground ? "text-slate-900" : "text-white";
               
-              // Special detection for the Emoji prize "🥲"
-              const isEmoji = p.name === "🥲";
+              const isEmoji = p.name === "So Close";
               
               return (
                 <div
@@ -212,7 +218,6 @@ export default function SpinWheel() {
                     transformOrigin: "center center", 
                   }}
                 >
-                  {/* Text Container - Sits at top center (Radius) */}
                   <div className="h-[50%] pt-8 flex justify-center pb-2">
                     <span 
                         className={`
@@ -260,9 +265,6 @@ export default function SpinWheel() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 p-4 backdrop-blur-sm">
           <div className="bg-white w-full max-w-sm rounded-2xl p-8 text-center shadow-2xl animate-fade-in">
             
-            <div className="text-6xl mb-4">
-               {wonPrizeObj.isRealPrize ? "🎉" : "😢"}
-            </div>
 
             <h2 className="text-2xl font-black text-slate-900 uppercase mb-2">
               {wonPrizeObj.isRealPrize ? "Congratulations!" : "So Close!"}
