@@ -218,11 +218,11 @@ export default function SpinWheel() {
                     transformOrigin: "center center", 
                   }}
                 >
-                  <div className="h-[50%] pt-8 flex justify-center pb-2">
+                  <div className="h-[50%] pt-8 flex justify-end pb-2">
                     <span 
                         className={`
                             font-black uppercase tracking-wider whitespace-nowrap ${textColor}
-                            ${isEmoji ? "text-3xl md:text-4xl leading-none" : "text-xs md:text-sm"}
+                            ${isEmoji ? "text-3xl md:text-4xl leading-none" : "text-sm md:text-sm"}
                         `}
                         style={{ 
                             writingMode: 'vertical-rl', 
@@ -240,7 +240,7 @@ export default function SpinWheel() {
 
           {/* Center Cap */}
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 bg-white rounded-full shadow-lg z-10 border-4 border-slate-100 flex items-center justify-center">
-             <span className="text-[10px] font-black text-slate-300">STEAM</span>
+             <span className="text-[10px] font-black text-slate-700">STEAM</span>
           </div>
         </div>
       </div>

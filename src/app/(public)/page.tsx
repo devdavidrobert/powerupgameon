@@ -1,4 +1,3 @@
-// src/app/(public)/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
@@ -11,8 +10,8 @@ import { useRegistration } from "@/services/registrationService";
 import { submissionService } from "@/services/submissionService";
 import { getSessionId } from "@/lib/session";
 import { signInAnonymously } from "firebase/auth";
-import { auth, db } from "@/lib/firebase"; // Added db import
-import { doc, onSnapshot } from "firebase/firestore"; // Added firestore imports
+import { auth, db } from "@/lib/firebase"; 
+import { doc, onSnapshot } from "firebase/firestore";
 
 export default function Home() {
   const router = useRouter();
@@ -23,13 +22,14 @@ export default function Home() {
   const [answers, setAnswers] = useState<number[]>([]);
   const { registerAndStart, isLoading: isRegistering } = useRegistration();
   
-  // New States for Submission
+  // Submission States
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showLostModal, setShowLostModal] = useState(false);
   const [finalScore, setFinalScore] = useState(0);
 
-  // --- START TIME LOGIC ---
+  // --- TIME LOGIC ---
   const [startTime, setStartTime] = useState<Date | null>(null);
+  const [endTime, setEndTime] = useState<Date | null>(null); // NEW
   const [now, setNow] = useState(new Date());
   const [loadingSettings, setLoadingSettings] = useState(true);
 
@@ -44,17 +44,28 @@ export default function Home() {
     };
     initAuth();
 
-    // Subscribe to Start Time Settings
+    // Subscribe to Settings
     const unsubSettings = onSnapshot(doc(db, "settings", "general"), (snapshot) => {
-        if (snapshot.exists() && snapshot.data().challengeStartTime) {
-            setStartTime(snapshot.data().challengeStartTime.toDate());
-        } else {
-            setStartTime(null);
+        if (snapshot.exists()) {
+            const data = snapshot.data();
+            
+            // Set Start Time
+            if (data.challengeStartTime) {
+                setStartTime(data.challengeStartTime.toDate());
+            } else {
+                setStartTime(null);
+            }
+
+            // Set End Time (NEW)
+            if (data.challengeEndTime) {
+                setEndTime(data.challengeEndTime.toDate());
+            } else {
+                setEndTime(null);
+            }
         }
         setLoadingSettings(false);
     });
 
-    // Timer for Countdown
     const timer = setInterval(() => setNow(new Date()), 1000);
 
     return () => {
@@ -78,7 +89,7 @@ export default function Home() {
   const goToSpin = async () => {
     if (isSubmitting) return;
 
-    // 1. Calculate Score
+    // Calculate Score
     const score = answers.reduce((sum, ans, i) => 
       ans === questions[i]?.correctIndex ? sum + 1 : sum, 0
     );
@@ -93,7 +104,7 @@ export default function Home() {
 
     const fullName = `${firstName.trim()} ${lastName.trim()}`;
 
-    // 2. Handle Logic
+    // Handle Logic
     if (percentage < 100) {
       setIsSubmitting(true);
       try {
@@ -105,7 +116,6 @@ export default function Home() {
           percentage,
           prize: "Nothing",
         });
-        
         setShowLostModal(true);
       } catch (e: any) {
         console.error(e);
@@ -134,11 +144,50 @@ export default function Home() {
     );
   }
 
-  // --- BLOCKED STATE (COMING SOON) ---
-  if (startTime && now < startTime) {
+  // --- 1. CLOSED STATE (Time has passed) ---
+  if (endTime && now > endTime) {
     return (
       <div className="min-h-screen relative overflow-hidden bg-slate-50 flex items-center justify-center p-4">
         {/* Background Blobs */}
+        <div className="fixed inset-0 pointer-events-none z-0">
+          <div className="absolute top-[-10%] right-[-5%] w-[500px] h-[500px] rounded-full bg-gradient-to-br from-blue-100 to-purple-100 blur-[80px] opacity-60" />
+          <div className="absolute bottom-[-10%] left-[-5%] w-[600px] h-[600px] rounded-full bg-gradient-to-tr from-yellow-100 to-orange-100 blur-[80px] opacity-60" />
+        </div>
+
+        <div className="relative z-10 w-full max-w-lg bg-white/80 backdrop-blur-md border border-slate-200 shadow-xl rounded-2xl p-10 text-center animate-fade-in">
+             <img 
+                src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png" 
+                alt="Steam Energy" 
+                className="h-20 object-contain mx-auto mb-8 grayscale opacity-70"
+            />
+            
+            <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
+                Challenge Closed
+            </h1>
+            <p className="text-slate-500 font-bold uppercase tracking-widest text-xs mb-8">
+                The Steam Energy Challenge has ended.
+            </p>
+
+            <div className="bg-slate-100 text-slate-600 rounded-xl p-6 mb-8 border border-slate-200">
+                <p className="font-bold text-sm mb-2">Thank you for participating!</p>
+                <p className="text-xs leading-relaxed">
+                   Winners tuone uko nyuma ya tent. Follow our social media pages.
+                </p>
+            </div>
+            
+            <div className="flex items-center justify-center gap-2 text-xs font-bold text-red-400 uppercase tracking-wider">
+               <span className="w-2 h-2 bg-red-400 rounded-full"></span>
+               Submission Period Ended
+            </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- 2. COMING SOON STATE (Time hasn't started) ---
+  if (startTime && now < startTime) {
+    return (
+      <div className="min-h-screen relative overflow-hidden bg-slate-50 flex items-center justify-center p-4">
         <div className="fixed inset-0 pointer-events-none z-0">
           <div className="absolute top-[-10%] right-[-5%] w-[500px] h-[500px] rounded-full bg-gradient-to-br from-blue-100 to-purple-100 blur-[80px] opacity-60" />
           <div className="absolute bottom-[-10%] left-[-5%] w-[600px] h-[600px] rounded-full bg-gradient-to-tr from-yellow-100 to-orange-100 blur-[80px] opacity-60" />
@@ -177,6 +226,7 @@ export default function Home() {
     );
   }
 
+  // --- 3. ACTIVE GAME STATE ---
   return (
     <div className="min-h-screen relative overflow-hidden bg-slate-50">
       

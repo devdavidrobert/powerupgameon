@@ -11,6 +11,7 @@ export default function SettingsPage() {
   
   // Settings State
   const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState(""); // <-- ADDED STATE
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -28,12 +29,19 @@ export default function SettingsPage() {
       const snap = await getDoc(docRef);
       if (snap.exists()) {
         const data = snap.data();
+        
+        // 1. Load Start Time
         if (data.challengeStartTime) {
-          // Convert Firestore Timestamp to HTML datetime-local string (YYYY-MM-DDThh:mm)
-          const date = data.challengeStartTime.toDate();
-          // Adjust to local ISO string for input
-          const iso = new Date(date.getTime() - (date.getTimezoneOffset() * 60000)).toISOString().slice(0, 16);
-          setStartTime(iso);
+          const sDate = data.challengeStartTime.toDate();
+          const sIso = new Date(sDate.getTime() - (sDate.getTimezoneOffset() * 60000)).toISOString().slice(0, 16);
+          setStartTime(sIso);
+        }
+
+        // 2. Load End Time (ADDED)
+        if (data.challengeEndTime) {
+          const eDate = data.challengeEndTime.toDate();
+          const eIso = new Date(eDate.getTime() - (eDate.getTimezoneOffset() * 60000)).toISOString().slice(0, 16);
+          setEndTime(eIso);
         }
       }
     } catch (e) {
@@ -47,14 +55,18 @@ export default function SettingsPage() {
     setIsSaving(true);
     try {
       const docRef = doc(db, "settings", "general");
-      const timestamp = startTime ? Timestamp.fromDate(new Date(startTime)) : null;
+      
+      // Convert HTML datetime inputs to Firestore Timestamps
+      const startTs = startTime ? Timestamp.fromDate(new Date(startTime)) : null;
+      const endTs = endTime ? Timestamp.fromDate(new Date(endTime)) : null;
 
       await setDoc(docRef, {
-        challengeStartTime: timestamp,
+        challengeStartTime: startTs,
+        challengeEndTime: endTs, // <-- SAVING END TIME
         updatedAt: serverTimestamp(),
       }, { merge: true });
 
-      alert("Start time updated successfully!");
+      alert("Settings updated successfully!");
     } catch (e: any) {
       alert("Error saving settings: " + e.message);
     } finally {
@@ -62,16 +74,18 @@ export default function SettingsPage() {
     }
   };
 
-  const clearTimer = async () => {
-    if(!confirm("Remove the start time? The game will open immediately.")) return;
+  const clearTimers = async () => {
+    if(!confirm("Clear ALL timers? The game will be open indefinitely.")) return;
     setStartTime("");
+    setEndTime("");
     setIsSaving(true);
     try {
         await setDoc(doc(db, "settings", "general"), {
             challengeStartTime: null,
+            challengeEndTime: null, // <-- CLEARING END TIME
             updatedAt: serverTimestamp()
         }, { merge: true });
-        alert("Timer removed. Game is live.");
+        alert("Timers removed.");
     } catch(e) {
         console.error(e);
     } finally {
@@ -101,17 +115,18 @@ export default function SettingsPage() {
         <div className="bg-white border border-slate-200 shadow-sm p-8 rounded-sm">
           <div className="mb-6 border-b border-slate-100 pb-4">
              <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
-                ⏱️ Game Timer
+                ⏱️ Game Schedule
              </h2>
              <p className="text-slate-500 text-xs font-medium mt-1">
-                Control when the challenge becomes accessible to the public.
+                Automate when the game opens and closes.
              </p>
           </div>
 
           <div className="space-y-6">
+            {/* Start Time Input */}
             <div>
               <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">
-                Challenge Start Time
+                Opens At (Start Time)
               </label>
               <input
                 type="datetime-local"
@@ -120,9 +135,23 @@ export default function SettingsPage() {
                 className="w-full bg-slate-50 border border-slate-200 p-4 text-slate-900 font-bold focus:outline-none focus:border-blue-900 transition-colors rounded-sm"
               />
               <p className="text-[10px] text-slate-400 mt-2 font-medium">
-                * If set, users will see a "Starting Soon" screen until this time is reached.
-                <br />
-                * If empty, the game is open immediately.
+                * Users see a "Coming Soon" screen before this time.
+              </p>
+            </div>
+
+            {/* End Time Input (ADDED) */}
+            <div>
+              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">
+                Closes At (End Time)
+              </label>
+              <input
+                type="datetime-local"
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 p-4 text-slate-900 font-bold focus:outline-none focus:border-blue-900 transition-colors rounded-sm"
+              />
+              <p className="text-[10px] text-slate-400 mt-2 font-medium">
+                * When this time is reached, the game will automatically close and show a "Thank You" message.
               </p>
             </div>
 
@@ -135,13 +164,13 @@ export default function SettingsPage() {
                 {isSaving ? "Saving..." : "Save Configuration"}
               </button>
               
-              {startTime && (
+              {(startTime || endTime) && (
                   <button
-                    onClick={clearTimer}
+                    onClick={clearTimers}
                     disabled={isSaving}
                     className="bg-red-50 text-red-600 border border-red-100 py-3 px-6 font-bold text-sm uppercase tracking-widest hover:bg-red-100 transition-colors"
                   >
-                    Remove Timer
+                    Clear All
                   </button>
               )}
             </div>
