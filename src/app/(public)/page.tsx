@@ -171,7 +171,7 @@ export default function Home() {
             <div className="bg-slate-100 text-slate-600 rounded-xl p-6 mb-8 border border-slate-200">
                 <p className="font-bold text-sm mb-2">Thank you for participating!</p>
                 <p className="text-xs leading-relaxed">
-                   Winners tuone uko nyuma ya tent. Follow our social media pages.
+                   Winners tuone uko nyuma ya tent. Follow our social media pages for updates from the team.
                 </p>
             </div>
             
