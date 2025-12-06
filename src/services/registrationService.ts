@@ -41,7 +41,7 @@ export function useRegistration() {
         const playedAt = sessionSnap.data()?.playedAt?.toDate();
         const hoursAgo = playedAt ? (Date.now() - playedAt.getTime()) / (1000 * 60 * 60) : 100;
         if (hoursAgo < 12) {
-          alert(`This device has already played in the last 12 hours.\nNext try available in ~${Math.ceil(12 - hoursAgo)} hours.`);
+          alert(`You have already played. Try again next time!\nHappy Holidays!.`);
           setIsLoading(false);
           return false;
         }
