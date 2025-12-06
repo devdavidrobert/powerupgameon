@@ -34,13 +34,12 @@ export const submissionService = {
     }
 
     if (submissionSnap.exists()) {
-      throw new Error("You have already claimed your prize!");
+      // If submission exists, we just return it to be safe (idempotent)
+      return submissionRef;
     }
 
-    // NEW: Prevent fake high scores from URL tampering
-    if (data.percentage < 75) {
-      throw new Error("Score too low! You need 75% or higher to spin.");
-    }
+    // REMOVED: The check for percentage < 75 is removed 
+    // because we now record "Failed" attempts for analytics/security.
 
     // Mark as played
     await setDoc(sessionRef, {

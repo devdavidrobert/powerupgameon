@@ -8,8 +8,8 @@ import QuizBoard from "@/components/home/QuizBoard";
 import StepperHeader from "@/components/home/StepperHeader";
 import { useQuestions } from "@/hooks/useQuestions";
 import { useRegistration } from "@/services/registrationService";
+import { submissionService } from "@/services/submissionService"; // Import submission service
 import { getSessionId } from "@/lib/session";
-// 1. Import Auth functions
 import { signInAnonymously } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 
@@ -20,9 +20,14 @@ export default function Home() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [answers, setAnswers] = useState<number[]>([]);
-  const { registerAndStart, isLoading } = useRegistration();
+  const { registerAndStart, isLoading: isRegistering } = useRegistration();
+  
+  // New States for Submission
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showLostModal, setShowLostModal] = useState(false);
+  const [finalScore, setFinalScore] = useState(0);
 
-  // 2. Add this Effect to sign in the user immediately
+  // 1. Auth Init
   useEffect(() => {
     const initAuth = async () => {
       try {
@@ -34,30 +39,27 @@ export default function Home() {
     initAuth();
   }, []);
 
+  // 2. Initialize Answers
   useEffect(() => {
     if (questions.length > 0) {
       setAnswers(new Array(questions.length).fill(-1));
     }
   }, [questions]);
 
-  // ... rest of your code ...
-  
   const startQuiz = async () => {
     const success = await registerAndStart(firstName, lastName);
     if (success) setStage("quiz");
   };
 
-  const goToSpin = () => {
-    // ... existing logic ...
+  const goToSpin = async () => {
+    if (isSubmitting) return;
+
+    // 1. Calculate Score
     const score = answers.reduce((sum, ans, i) => 
       ans === questions[i]?.correctIndex ? sum + 1 : sum, 0
     );
     const percentage = Math.round((score / questions.length) * 100);
-
-    if (percentage < 100) {
-      alert(`You scored ${percentage}%. You need at least 100% to spin the wheel!`);
-      return;
-    }
+    setFinalScore(percentage);
 
     const sessionId = getSessionId();
     if (!sessionId) {
@@ -67,17 +69,44 @@ export default function Home() {
 
     const fullName = `${firstName.trim()} ${lastName.trim()}`;
 
-    router.push(
-      `/spin?name=${encodeURIComponent(fullName)}` +
-      `&score=${score}` +
-      `&total=${questions.length}` +
-      `&sessionId=${sessionId}` +
-      `&answers=${answers.join(",")}`
-    );
+    // 2. Handle Logic
+    // Condition: Must score 100% to spin
+    if (percentage < 100) {
+      setIsSubmitting(true);
+      try {
+        // Submit "Failed" Attempt IMMEDIATELY here
+        await submissionService.create({
+          fullName: fullName.toUpperCase(),
+          normalizedName: fullName.trim().toLowerCase().replace(/\s+/g, " "),
+          score,
+          total: questions.length,
+          percentage,
+          prize: "Nothing", // No prize for low scores
+        });
+        
+        // Show Lost Modal
+        setShowLostModal(true);
+      } catch (e: any) {
+        console.error(e);
+        alert("Submission failed. Please check your connection.");
+      } finally {
+        setIsSubmitting(false);
+      }
+    } else {
+      // Success (100%): Redirect to Spin
+      // NOTE: We do NOT create the submission here. 
+      // The SpinWheel component will handle the creation of the submission record
+      // to ensure the prize logic is tied to the spin animation start.
+      router.push(
+        `/spin?name=${encodeURIComponent(fullName)}` +
+        `&score=${score}` +
+        `&total=${questions.length}` +
+        `&sessionId=${sessionId}`
+      );
+    }
   };
 
   if (loadingQuestions) {
-    // ... existing loading UI ...
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="text-center">
@@ -89,41 +118,82 @@ export default function Home() {
   }
 
   return (
-     // ... existing JSX ...
-     <div className="min-h-screen relative overflow-hidden bg-slate-50">
-       <div className="fixed inset-0 pointer-events-none z-0">
-         <div className="absolute top-[-10%] right-[-5%] w-[500px] h-[500px] rounded-full bg-gradient-to-br from-blue-100 to-purple-100 blur-[80px] opacity-60" />
-         <div className="absolute bottom-[-10%] left-[-5%] w-[600px] h-[600px] rounded-full bg-gradient-to-tr from-yellow-100 to-orange-100 blur-[80px] opacity-60" />
-       </div>
- 
-       <div className="relative z-10 pb-12 flex flex-col min-h-screen">
-         <StepperHeader stage={stage} questions={questions} answers={answers} />
- 
-         <main className="flex-1 flex flex-col justify-center w-full max-w-5xl mx-auto px-4 sm:px-6">
-           {stage === "name" && (
-             <IdentityForm
-               firstName={firstName}
-               setFirstName={setFirstName}
-               lastName={lastName}
-               setLastName={setLastName}
-               startQuiz={startQuiz}
-               isLoading={isLoading}
-             />
-           )}
-           {stage === "quiz" && (
-             <QuizBoard
-               questions={questions}
-               answers={answers}
-               setAnswers={setAnswers}
-               goToSpin={goToSpin}
-             />
-           )}
-         </main>
- 
-         <footer className="py-6 text-center">
-           <img src="https://kenafricbev.com/assets/images/KENAFRIC%20BLACK%20LOGO.png" alt="Kenafric" className="h-10 mx-auto" />
-         </footer>
-       </div>
-     </div>
+    <div className="min-h-screen relative overflow-hidden bg-slate-50">
+      
+      {/* Background Blobs */}
+      <div className="fixed inset-0 pointer-events-none z-0">
+        <div className="absolute top-[-10%] right-[-5%] w-[500px] h-[500px] rounded-full bg-gradient-to-br from-blue-100 to-purple-100 blur-[80px] opacity-60" />
+        <div className="absolute bottom-[-10%] left-[-5%] w-[600px] h-[600px] rounded-full bg-gradient-to-tr from-yellow-100 to-orange-100 blur-[80px] opacity-60" />
+      </div>
+
+      <div className="relative z-10 pb-12 flex flex-col min-h-screen">
+        <StepperHeader stage={stage} questions={questions} answers={answers} />
+
+        <main className="flex-1 flex flex-col justify-center w-full max-w-5xl mx-auto px-4 sm:px-6">
+          {stage === "name" && (
+            <IdentityForm
+              firstName={firstName}
+              setFirstName={setFirstName}
+              lastName={lastName}
+              setLastName={setLastName}
+              startQuiz={startQuiz}
+              isLoading={isRegistering}
+            />
+          )}
+          {stage === "quiz" && (
+            <QuizBoard
+              questions={questions}
+              answers={answers}
+              setAnswers={setAnswers}
+              goToSpin={goToSpin}
+            />
+          )}
+        </main>
+
+        <footer className="py-6 text-center">
+          <img src="https://kenafricbev.com/assets/images/KENAFRIC%20BLACK%20LOGO.png" alt="Kenafric" className="h-10 mx-auto" />
+        </footer>
+      </div>
+
+      {/* --- SUBMITTING OVERLAY --- */}
+      {isSubmitting && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm">
+          <div className="bg-white p-6 rounded-lg shadow-xl flex flex-col items-center gap-4">
+            <div className="h-10 w-10 border-4 border-blue-900 border-t-transparent rounded-full animate-spin"></div>
+            <p className="font-bold text-slate-700">Submitting Results...</p>
+          </div>
+        </div>
+      )}
+
+      {/* --- LOST MODAL (Less than 100%) --- */}
+      {showLostModal && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/90 backdrop-blur-md animate-in fade-in duration-300">
+           <div className="w-full max-w-sm mx-4 bg-white rounded-3xl p-8 text-center shadow-2xl scale-100 animate-in zoom-in-95">
+              <div className="w-20 h-20 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-6 text-4xl shadow-inner">
+                👋
+              </div>
+              <h2 className="text-2xl font-black text-slate-900 mb-2">Game Over</h2>
+              <p className="text-slate-500 font-medium mb-6">
+                You scored <span className="text-blue-900 font-bold">{finalScore}%</span>. 
+                You need 100% to spin the wheel.
+              </p>
+              
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 mb-8">
+                <p className="text-lg font-bold text-slate-800">
+                  Thank you for your participation. Happy Holidays!
+                </p>
+              </div>
+
+              <button 
+                onClick={() => window.location.reload()}
+                className="w-full py-4 bg-slate-900 text-white font-bold uppercase tracking-widest rounded-xl hover:bg-slate-800 transition-colors shadow-lg"
+              >
+                Close
+              </button>
+           </div>
+        </div>
+      )}
+
+    </div>
   );
 }

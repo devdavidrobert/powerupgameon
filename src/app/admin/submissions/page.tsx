@@ -14,7 +14,7 @@ import {
   serverTimestamp,
   where,
   getDocs,
-  getDoc // Added getDoc
+  getDoc
 } from "firebase/firestore";
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
@@ -60,6 +60,10 @@ export default function SubmissionsPage() {
   // Toggle States
   const [showRaffle, setShowRaffle] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
+  
+  // Real Prize Filter State
+  const [realPrizeNames, setRealPrizeNames] = useState<Set<string>>(new Set());
+  const [filterRealOnly, setFilterRealOnly] = useState(false);
 
   // Deletion State
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
@@ -82,6 +86,7 @@ export default function SubmissionsPage() {
     return unsubAuth;
   }, []);
 
+  // Fetch Submissions
   useEffect(() => {
     if (!user) return;
 
@@ -99,6 +104,31 @@ export default function SubmissionsPage() {
     });
 
     return unsub;
+  }, [user]);
+
+  // Fetch Prizes to identify "Real" prizes
+  useEffect(() => {
+    if (!user) return;
+    
+    const fetchPrizes = async () => {
+        try {
+            const q = query(collection(db, "prizes"));
+            const snap = await getDocs(q);
+            const realSet = new Set<string>();
+            snap.forEach(doc => {
+                const data = doc.data();
+                // Check if prize is marked as real (defaulting to true if undefined is risky, but logic depends on your prize setup. 
+                // Based on previous files, isRealPrize is explicit now.)
+                if (data.isRealPrize === true) {
+                    realSet.add(data.name);
+                }
+            });
+            setRealPrizeNames(realSet);
+        } catch (e) {
+            console.error("Error fetching prizes for filter", e);
+        }
+    };
+    fetchPrizes();
   }, [user]);
 
   // Helper to generate CSV
@@ -282,6 +312,20 @@ export default function SubmissionsPage() {
     }
   };
 
+  // --- DERIVED STATE: Filtered Submissions ---
+  const displayedSubmissions = filterRealOnly 
+    ? submissions.filter(s => realPrizeNames.has(s.prize))
+    : submissions;
+
+  // --- DERIVED STATE: KPI Logic ---
+  // Calculate counts for each Real Prize
+  const prizeCounts: Record<string, number> = {};
+  submissions.forEach(sub => {
+    if (realPrizeNames.has(sub.prize)) {
+        prizeCounts[sub.prize] = (prizeCounts[sub.prize] || 0) + 1;
+    }
+  });
+
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
@@ -407,8 +451,38 @@ export default function SubmissionsPage() {
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
         
+        {/* --- REAL PRIZE KPI CARD --- */}
+        {realPrizeNames.size > 0 && (
+            <div className="bg-white border border-slate-200 shadow-sm p-6 mb-8 rounded-sm">
+                <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest mb-4 flex items-center gap-2">
+                    <span className="text-xl">🏆</span> Prize Inventory
+                </h3>
+                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                    {Array.from(realPrizeNames).map((prizeName) => {
+                        const count = prizeCounts[prizeName] || 0;
+                        const isMaxed = count >= 5; // Hardcoded limit for visual warning
+                        
+                        return (
+                            <div key={prizeName} className={`p-4 rounded-sm border ${isMaxed ? 'bg-red-50 border-red-100' : 'bg-green-50 border-green-100'} transition-all`}>
+                                <div className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1 truncate" title={prizeName}>
+                                    {prizeName}
+                                </div>
+                                <div className="flex items-baseline gap-1">
+                                    <span className={`text-2xl font-black ${isMaxed ? 'text-red-600' : 'text-green-700'}`}>
+                                        {count}
+                                    </span>
+                                    <span className="text-xs font-bold text-slate-400">/ 5</span>
+                                </div>
+                                {isMaxed && <span className="text-[10px] text-red-500 font-bold uppercase tracking-wider mt-1 block">Max Reached</span>}
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+        )}
+
         {/* --- ACTION TOOLBAR --- */}
-        <div className="flex gap-4 mb-8">
+        <div className="flex flex-wrap gap-4 mb-8">
             <button
                 onClick={() => setShowRaffle(!showRaffle)}
                 className={`
@@ -435,6 +509,25 @@ export default function SubmissionsPage() {
             >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                 {showDelete ? "Disable Deletion" : "Enable Deletion"}
+            </button>
+            
+            {/* Filter Toggle */}
+             <button
+                onClick={() => setFilterRealOnly(!filterRealOnly)}
+                className={`
+                    px-5 py-3 font-bold text-xs uppercase tracking-widest border transition-all flex items-center gap-2
+                    ${filterRealOnly 
+                        ? "bg-green-100 text-green-700 border-green-200" 
+                        : "bg-white text-slate-500 border-slate-200 hover:border-green-300 hover:text-green-700"
+                    }
+                `}
+            >
+                {filterRealOnly ? (
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                ) : (
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
+                )}
+                {filterRealOnly ? "Showing Winners" : "Filter Winners"}
             </button>
         </div>
 
@@ -515,12 +608,12 @@ export default function SubmissionsPage() {
             <div className="flex items-center gap-4">
                 <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight">Player Records</h2>
                 <div className="bg-white px-4 py-2 border border-slate-200 shadow-sm text-xs font-bold text-slate-500 uppercase tracking-widest hidden md:block">
-                    Total: <span className="text-blue-900 text-sm ml-1">{submissions.length}</span>
+                    Total: <span className="text-blue-900 text-sm ml-1">{displayedSubmissions.length}</span> / {submissions.length}
                 </div>
             </div>
             
             <button 
-                onClick={() => downloadCSV(submissions, `steam_challenge_submissions_${new Date().toISOString().split('T')[0]}.csv`)}
+                onClick={() => downloadCSV(displayedSubmissions, `steam_challenge_submissions_${new Date().toISOString().split('T')[0]}.csv`)}
                 className="group flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-600 text-xs font-bold uppercase tracking-widest hover:border-green-500 hover:text-green-600 transition-all shadow-sm hover:shadow-md"
             >
                 <svg className="w-4 h-4 text-slate-400 group-hover:text-green-500 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
@@ -528,9 +621,11 @@ export default function SubmissionsPage() {
             </button>
         </div>
 
-        {submissions.length === 0 ? (
+        {displayedSubmissions.length === 0 ? (
           <div className="text-center py-20 bg-white border border-slate-200 border-dashed rounded-sm">
-            <p className="text-slate-400 font-medium uppercase tracking-widest text-sm">No submissions recorded yet</p>
+            <p className="text-slate-400 font-medium uppercase tracking-widest text-sm">
+                {submissions.length === 0 ? "No submissions recorded yet" : "No submissions match your filter"}
+            </p>
           </div>
         ) : (
           <div className="bg-white border border-slate-200 shadow-sm rounded-sm overflow-hidden">
@@ -549,7 +644,7 @@ export default function SubmissionsPage() {
                     </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                    {submissions.map((sub, index) => (
+                    {displayedSubmissions.map((sub, index) => (
                     <tr
                         key={sub.id}
                         className="hover:bg-blue-50/50 transition-colors group"
@@ -571,9 +666,13 @@ export default function SubmissionsPage() {
                         <td className="px-6 py-4">
                             <span className={`
                                 inline-block px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider
-                                ${sub.prize === 'Nothing' ? 'bg-slate-100 text-slate-400' : 'bg-green-50 text-green-700 border border-green-100'}
+                                ${realPrizeNames.has(sub.prize) 
+                                    ? 'bg-green-100 text-green-800 border border-green-200 shadow-sm' 
+                                    : 'bg-slate-100 text-slate-400'
+                                }
                             `}>
                                 {sub.prize || "—"}
+                                {realPrizeNames.has(sub.prize) && " 🏆"}
                             </span>
                         </td>
                         <td className="px-6 py-4 text-right">
