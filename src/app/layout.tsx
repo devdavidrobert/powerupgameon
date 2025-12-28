@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Montserrat } from "next/font/google";
 import "./globals.css";
 import SocialSidebar from "@/components/shared/SocialSidebar";
+import { Analytics } from "@vercel/analytics/react";
 
 const montserrat = Montserrat({
   variable: "--font-montserrat",
@@ -24,6 +25,7 @@ export default function RootLayout({
       <body suppressHydrationWarning className={`${montserrat.variable} antialiased font-sans`}>
         <SocialSidebar />
         {children}
+        <Analytics />
       </body>
     </html>
   );
