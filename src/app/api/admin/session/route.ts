@@ -43,12 +43,26 @@ export async function POST(req: Request) {
       );
     }
 
+    let configCode = "INTERNAL_AUTH_SETUP_ERROR";
+    if (message.includes("FIREBASE_SERVICE_ACCOUNT_JSON")) {
+      configCode = "MISSING_FIREBASE_SERVICE_ACCOUNT_JSON";
+    } else if (message.includes("FIREBASE_PROJECT_ID or NEXT_PUBLIC_FIREBASE_PROJECT_ID")) {
+      configCode = "MISSING_FIREBASE_PROJECT_ID";
+    } else if (
+      message.includes("JSON") ||
+      message.includes("private_key") ||
+      message.includes("project_id") ||
+      message.includes("client_email")
+    ) {
+      configCode = "INVALID_FIREBASE_SERVICE_ACCOUNT_JSON";
+    }
+
     console.error("Admin session creation failed:", { code, message });
     return NextResponse.json(
       {
         success: false,
         message: "Auth server misconfigured.",
-        errorCode: code || "INTERNAL_AUTH_SETUP_ERROR",
+        errorCode: code || configCode,
       },
       { status: 500 }
     );
