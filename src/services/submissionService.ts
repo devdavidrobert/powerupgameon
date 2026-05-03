@@ -1,79 +1,72 @@
-// src/services/submissionService.ts
-import { db } from "@/lib/firebase";
-import {
-  doc,
-  setDoc,
-  getDoc,
-  updateDoc,
-  serverTimestamp,
-} from "firebase/firestore";
+/**
+ * submissionService.ts
+ * All submission operations through the REST API.
+ */
+
+import { api } from "@/lib/apiClient";
 import { getSessionId } from "@/lib/session";
 
+interface Submission {
+  id: string;
+  fullName: string;
+  score: number;
+  total: number;
+  percentage: number;
+  prize: string;
+  status: string;
+}
+
+interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+}
+
+interface SpinResult {
+  prize: string;
+  isRealPrize: boolean;
+}
+
 export const submissionService = {
-  create: async (data: {
+  /**
+   * Record a quiz result (failed attempt or initiate a spin with prize="pending").
+   */
+  async create(data: {
     fullName: string;
+    normalizedName: string;
     score: number;
     total: number;
     percentage: number;
-    normalizedName: string;
     prize?: string;
-  }) => {
+  }): Promise<Submission> {
     const sessionId = getSessionId();
     if (!sessionId) throw new Error("Session expired. Please restart.");
 
-    const sessionRef = doc(db, "sessions", sessionId);
-    const submissionRef = doc(db, "submissions", sessionId);
-
-    const [sessionSnap, submissionSnap] = await Promise.all([
-      getDoc(sessionRef),
-      getDoc(submissionRef),
-    ]);
-
-    if (!sessionSnap.exists()) {
-      throw new Error("No registration found. Please start again.");
-    }
-
-    if (submissionSnap.exists()) {
-      // If submission exists, we just return it to be safe (idempotent)
-      return submissionRef;
-    }
-
-    // REMOVED: The check for percentage < 75 is removed 
-    // because we now record "Failed" attempts for analytics/security.
-
-    // Mark as played
-    await setDoc(sessionRef, {
-      hasPlayed: true,
-      playedAt: serverTimestamp(),
-      score: data.score,
-      percentage: data.percentage,
-    }, { merge: true });
-
-    // Create submission
-    await setDoc(submissionRef, {
+    const res = await api.post<ApiResponse<Submission>>("/submissions", {
       ...data,
       sessionId,
-      submittedAt: serverTimestamp(),
-      userAgent: navigator?.userAgent || "unknown",
     });
 
-    return submissionRef;
+    return res.data;
   },
 
-  updatePrize: async (sessionId: string, prize: string) => {
-    const submissionRef = doc(db, "submissions", sessionId);
-    const sessionRef = doc(db, "sessions", sessionId);
+  /**
+   * Spin the wheel server-side and get the assigned prize back.
+   * The backend handles inventory limits and prize selection.
+   */
+  async spin(sessionId: string): Promise<SpinResult> {
+    const res = await api.post<ApiResponse<SpinResult>>(
+      `/submissions/${sessionId}/spin`,
+      {}
+    );
+    return res.data;
+  },
 
-    await Promise.all([
-      updateDoc(submissionRef, {
-        prize,
-        status: "completed",
-        finalizedAt: serverTimestamp(),
-      }),
-      updateDoc(sessionRef, {
-        prize,
-        status: "completed",
-      }),
-    ]);
+  /**
+   * Legacy updatePrize shim — now a no-op on the client since
+   * the spin endpoint handles prize assignment server-side.
+   * Kept to avoid breaking existing call sites if any remain.
+   */
+  async updatePrize(_sessionId: string, _prize: string): Promise<void> {
+    // Prize is now assigned by the /spin endpoint — nothing to do here.
   },
 };

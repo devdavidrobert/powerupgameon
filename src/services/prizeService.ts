@@ -1,34 +1,53 @@
-// src/services/prizeService.ts
-import { db } from "@/lib/firebase";
-import {
-  collection,
-  addDoc,
-  updateDoc,
-  deleteDoc,
-  doc,
-  query,
-  orderBy,
-  onSnapshot,
-  serverTimestamp,
-} from "firebase/firestore";
+/**
+ * prizeService.ts
+ * All prize operations through the REST API.
+ */
+
+import { api } from "@/lib/apiClient";
 import type { Prize } from "@/types";
 
-const col = collection(db, "prizes");
+interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+}
 
 export const prizeService = {
-  subscribe: (callback: (prizes: Prize[]) => void) => {
-    const q = query(col, orderBy("order"));
-    return onSnapshot(q, (snap) => {
-      callback(snap.docs.map((d) => ({ id: d.id, ...d.data() } as Prize)));
-    });
+  async getAll(): Promise<Prize[]> {
+    const res = await api.get<ApiResponse<Prize[]>>("/prizes");
+    return res.data;
   },
-  create: async (name: string) => {
-    await addDoc(col, { name, order: Date.now(), createdAt: serverTimestamp() });
+
+  async getById(id: string): Promise<Prize> {
+    const res = await api.get<ApiResponse<Prize>>(`/prizes/${id}`);
+    return res.data;
   },
-  update: async (id: string, name: string) => {
-    await updateDoc(doc(db, "prizes", id), { name });
+
+  async create(data: { name: string; isRealPrize?: boolean; order?: number }): Promise<Prize> {
+    const res = await api.post<ApiResponse<Prize>>("/prizes", data, true);
+    return res.data;
   },
-  delete: async (id: string) => {
-    await deleteDoc(doc(db, "prizes", id));
+
+  async update(id: string, data: Partial<Prize>): Promise<Prize> {
+    const res = await api.put<ApiResponse<Prize>>(`/prizes/${id}`, data, true);
+    return res.data;
+  },
+
+  async delete(id: string): Promise<void> {
+    await api.delete(`/prizes/${id}`, true);
+  },
+
+  /**
+   * Legacy subscribe shim for backward compatibility with usePrizes hook.
+   */
+  subscribe(callback: (prizes: Prize[]) => void): () => void {
+    let cancelled = false;
+
+    this.getAll()
+      .then((prizes) => {
+        if (!cancelled) callback(prizes.sort((a, b) => a.order - b.order));
+      })
+      .catch(console.error);
+
+    return () => { cancelled = true; };
   },
 };
