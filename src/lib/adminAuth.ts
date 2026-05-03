@@ -2,7 +2,7 @@
  * Require Firebase custom claim `admin: true` and/or email in ALLOWED_ADMIN_EMAILS.
  * Set ALLOWED_ADMIN_EMAILS in env (comma-separated) for bootstrap; use custom claims in production.
  */
-export function assertAdminAccess(payload: Record<string, unknown>): void {
+export function assertAdminAccess(payload: { email?: string; admin?: boolean }): void {
   const allowlist = (process.env.ALLOWED_ADMIN_EMAILS || "")
     .split(",")
     .map((s) => s.trim().toLowerCase())

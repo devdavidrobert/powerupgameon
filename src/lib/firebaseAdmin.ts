@@ -29,6 +29,12 @@ function getAdminApp(): App {
 /**
  * Mint a Firebase session cookie from a fresh ID token (use only after admin checks).
  */
+/** Verify ID token against the Firebase project tied to FIREBASE_SERVICE_ACCOUNT_JSON (matches session cookie minting). */
+export async function verifyFirebaseIdToken(idToken: string): Promise<DecodedIdToken> {
+  const auth = getAuth(getAdminApp());
+  return auth.verifyIdToken(idToken);
+}
+
 export async function createSessionFromIdToken(
   idToken: string,
   expiresInMs: number

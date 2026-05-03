@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { assertAdminAccess } from "@/lib/adminAuth";
-import { createSessionFromIdToken } from "@/lib/firebaseAdmin";
-import { verifyFirebaseIdToken } from "@/lib/firebaseToken";
+import { createSessionFromIdToken, verifyFirebaseIdToken } from "@/lib/firebaseAdmin";
 
 const COOKIE = "steam_admin_session";
 const EXPIRES_MS = 60 * 60 * 12 * 1000;
