@@ -6,7 +6,7 @@
 import { api } from "@/lib/apiClient";
 import { getSessionId } from "@/lib/session";
 
-interface Submission {
+export interface Submission {
   id: string;
   fullName: string;
   score: number;
@@ -21,28 +21,34 @@ interface ApiResponse<T> {
   data: T;
 }
 
-interface SpinResult {
-  prize: string;
+export interface SpinPrize {
+  name: string;
+  order: number;
   isRealPrize: boolean;
+}
+
+export interface SpinResponseData {
+  prize: SpinPrize;
+  animationDuration: number;
+  idempotent?: boolean;
 }
 
 export const submissionService = {
   /**
-   * Record a quiz result (failed attempt or initiate a spin with prize="pending").
+   * Record quiz answers. Score, percentage, and prize are computed server-side.
    */
   async create(data: {
     fullName: string;
     normalizedName: string;
-    score: number;
-    total: number;
-    percentage: number;
-    prize?: string;
+    answers: number[];
   }): Promise<Submission> {
     const sessionId = getSessionId();
     if (!sessionId) throw new Error("Session expired. Please restart.");
 
     const res = await api.post<ApiResponse<Submission>>("/submissions", {
-      ...data,
+      fullName: data.fullName,
+      normalizedName: data.normalizedName,
+      answers: data.answers,
       sessionId,
     });
 
@@ -50,23 +56,16 @@ export const submissionService = {
   },
 
   /**
-   * Spin the wheel server-side and get the assigned prize back.
-   * The backend handles inventory limits and prize selection.
+   * Server-side wheel outcome (inventory limits enforced on the API).
    */
-  async spin(sessionId: string): Promise<SpinResult> {
-    const res = await api.post<ApiResponse<SpinResult>>(
-      `/submissions/${sessionId}/spin`,
-      {}
-    );
+  async spin(sessionId: string): Promise<SpinResponseData> {
+    const res = await api.post<ApiResponse<SpinResponseData>>("/spin", {
+      sessionId,
+    });
     return res.data;
   },
 
-  /**
-   * Legacy updatePrize shim — now a no-op on the client since
-   * the spin endpoint handles prize assignment server-side.
-   * Kept to avoid breaking existing call sites if any remain.
-   */
   async updatePrize(_sessionId: string, _prize: string): Promise<void> {
-    // Prize is now assigned by the /spin endpoint — nothing to do here.
+    /* Legacy no-op — prize is assigned by POST /api/spin */
   },
 };

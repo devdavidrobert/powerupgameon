@@ -14,7 +14,8 @@ import {
 } from "firebase/firestore";
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
-import { getAuth, onAuthStateChanged, signOut } from "firebase/auth";
+import { getAuth, onAuthStateChanged } from "firebase/auth";
+import { signOutAdmin } from "@/lib/adminSession";
 
 // --- INLINE FIREBASE INITIALIZATION ---
 const firebaseConfig = {
@@ -200,7 +201,7 @@ export default function WinnersPage() {
               ← {selectedRaffle ? "Back to All Raffles" : "Back to Dashboard"}
             </button>
             <button 
-                onClick={() => signOut(auth)} 
+                onClick={() => signOutAdmin()} 
                 className="text-xs font-bold text-red-600 hover:text-red-700 uppercase tracking-wider border border-red-100 bg-red-50 px-4 py-2 rounded-sm hover:bg-red-100 transition-colors"
             >
                 Logout

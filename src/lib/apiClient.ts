@@ -1,7 +1,7 @@
 /**
  * apiClient.ts
  * Centralized HTTP client for all Steam API calls.
- * Automatically attaches Firebase Auth tokens to admin requests.
+ * Attaches Firebase ID tokens for admin requests and CSRF tokens for mutations.
  */
 
 import { auth } from "@/lib/firebase";
@@ -11,7 +11,7 @@ const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
 type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
-  auth?: boolean; // attach Firebase ID token if true
+  auth?: boolean;
 };
 
 class ApiError extends Error {
@@ -25,14 +25,35 @@ class ApiError extends Error {
   }
 }
 
-async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
+let csrfToken: string | null = null;
+
+async function fetchCsrfToken(): Promise<string> {
+  const res = await fetch(`${BASE_URL}/csrf-token`, {
+    method: "GET",
+    credentials: "include",
+  });
+  const json = (await res.json().catch(() => ({}))) as {
+    success?: boolean;
+    data?: { csrfToken?: string };
+  };
+  const token = json.data?.csrfToken;
+  if (!token) throw new ApiError(res.status, "CSRF", "Could not obtain CSRF token.");
+  csrfToken = token;
+  return token;
+}
+
+async function getCsrfHeader(): Promise<Record<string, string>> {
+  const token = csrfToken || (await fetchCsrfToken());
+  return { "X-CSRF-Token": token };
+}
+
+async function request<T>(endpoint: string, options: RequestOptions = {}, allowCsrfRetry = true): Promise<T> {
   const { method = "GET", body, auth: requiresAuth = false } = options;
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
 
-  // Attach Firebase ID token for admin routes
   if (requiresAuth) {
     const currentUser = auth.currentUser;
     if (!currentUser) throw new ApiError(401, "NO_USER", "Not authenticated.");
@@ -40,22 +61,39 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
     headers["Authorization"] = `Bearer ${token}`;
   }
 
+  const mutating = method !== "GET";
+  if (mutating) {
+    const csrf = await getCsrfHeader();
+    Object.assign(headers, csrf);
+  }
+
   const res = await fetch(`${BASE_URL}${endpoint}`, {
     method,
     headers,
+    credentials: "include",
     ...(body !== undefined && { body: JSON.stringify(body) }),
   });
 
-  const json = await res.json().catch(() => ({ success: false, message: "Invalid server response." }));
+  const json = (await res.json().catch(() => ({
+    success: false,
+    message: "Invalid server response.",
+  }))) as { success?: boolean; message?: string; code?: string };
 
   if (!res.ok) {
+    if (
+      allowCsrfRetry &&
+      res.status === 403 &&
+      json.code === "CSRF_INVALID" &&
+      mutating
+    ) {
+      csrfToken = null;
+      return request<T>(endpoint, options, false);
+    }
     throw new ApiError(res.status, json.code, json.message || "Request failed.");
   }
 
   return json as T;
 }
-
-// ── Convenience wrappers ─────────────────────────────────────────────
 
 export const api = {
   get: <T>(endpoint: string, requiresAuth = false) =>

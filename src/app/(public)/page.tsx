@@ -89,12 +89,10 @@ export default function Home() {
   const goToSpin = async () => {
     if (isSubmitting) return;
 
-    // Calculate Score
-    const score = answers.reduce((sum, ans, i) => 
-      ans === questions[i]?.correctIndex ? sum + 1 : sum, 0
-    );
-    const percentage = Math.round((score / questions.length) * 100);
-    setFinalScore(percentage);
+    if (answers.some((a) => a < 0)) {
+      alert("Please answer every question before finishing.");
+      return;
+    }
 
     const sessionId = getSessionId();
     if (!sessionId) {
@@ -104,32 +102,30 @@ export default function Home() {
 
     const fullName = `${firstName.trim()} ${lastName.trim()}`;
 
-    // Handle Logic
-    if (percentage < 100) {
-      setIsSubmitting(true);
-      try {
-        await submissionService.create({
-          fullName: fullName.toUpperCase(),
-          normalizedName: fullName.trim().toLowerCase().replace(/\s+/g, " "),
-          score,
-          total: questions.length,
-          percentage,
-          prize: "Nothing",
-        });
+    setIsSubmitting(true);
+    try {
+      const sub = await submissionService.create({
+        fullName: fullName.toUpperCase(),
+        normalizedName: fullName.trim().toLowerCase().replace(/\s+/g, " "),
+        answers,
+      });
+
+      setFinalScore(sub.percentage);
+
+      if (sub.percentage < 100) {
         setShowLostModal(true);
-      } catch (e: any) {
-        console.error(e);
-        alert("Submission failed. Please check your connection.");
-      } finally {
-        setIsSubmitting(false);
+      } else {
+        router.push(
+          `/spin?name=${encodeURIComponent(fullName)}` +
+            `&score=${sub.score}` +
+            `&total=${sub.total}` +
+            `&sessionId=${sessionId}`
+        );
       }
-    } else {
-      router.push(
-        `/spin?name=${encodeURIComponent(fullName)}` +
-        `&score=${score}` +
-        `&total=${questions.length}` +
-        `&sessionId=${sessionId}`
-      );
+    } catch {
+      alert("Submission failed. Please check your connection.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { onAuthStateChanged, signOut } from "firebase/auth";
+import { onAuthStateChanged } from "firebase/auth";
+import { signOutAdmin } from "@/lib/adminSession";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, setDoc, serverTimestamp, Timestamp } from "firebase/firestore";
 
@@ -106,7 +107,7 @@ export default function SettingsPage() {
           </div>
           <div className="flex gap-4">
             <a href="/admin" className="text-xs font-bold text-slate-500 hover:text-blue-900 uppercase">← Dashboard</a>
-            <button onClick={() => signOut(auth)} className="text-xs font-bold text-red-600 uppercase">Logout</button>
+            <button type="button" onClick={() => signOutAdmin()} className="text-xs font-bold text-red-600 uppercase">Logout</button>
           </div>
         </div>
       </header>

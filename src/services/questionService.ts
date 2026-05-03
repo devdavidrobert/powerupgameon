@@ -1,72 +1,74 @@
 /**
  * questionService.ts
- * All question operations now go through the REST API.
- * The subscribe pattern is replaced with a one-time fetch since we no
- * longer have real-time Firestore listeners on the client for this resource.
+ * All public question operations go through the REST API (correctIndex never exposed).
  */
 
 import { api } from "@/lib/apiClient";
-import type { Question } from "@/types";
+import type { AdminQuestion, Question } from "@/types";
 
 interface ApiResponse<T> {
   success: boolean;
   data: T;
 }
 
+function stripCorrectIndex(q: Question & { correctIndex?: number }): Question {
+  const { correctIndex: _removed, ...rest } = q;
+  return rest as Question;
+}
+
 export const questionService = {
-  /**
-   * Fetch all questions (ordered by `order`).
-   */
   async getAll(): Promise<Question[]> {
-    const res = await api.get<ApiResponse<Question[]>>("/questions");
-    return res.data;
+    const res = await api.get<ApiResponse<Array<Question & { correctIndex?: number }>>>(
+      "/questions"
+    );
+    return res.data.map(stripCorrectIndex);
   },
 
-  /**
-   * Fetch a single question by ID.
-   */
   async getById(id: string): Promise<Question> {
-    const res = await api.get<ApiResponse<Question>>(`/questions/${id}`);
+    const res = await api.get<ApiResponse<Question & { correctIndex?: number }>>(
+      `/questions/${id}`
+    );
+    return stripCorrectIndex(res.data);
+  },
+
+  async getAllAdminFull(): Promise<AdminQuestion[]> {
+    const res = await api.get<ApiResponse<AdminQuestion[]>>("/questions/admin/full", true);
     return res.data;
   },
 
-  /**
-   * Create a new question. Requires admin auth.
-   */
-  async create(data: Omit<Question, "id">): Promise<Question> {
-    const res = await api.post<ApiResponse<Question>>("/questions", data, true);
+  async create(data: {
+    text: string;
+    options: string[];
+    correctIndex: number;
+    order?: number;
+  }): Promise<AdminQuestion> {
+    const res = await api.post<ApiResponse<AdminQuestion>>("/questions", data, true);
     return res.data;
   },
 
-  /**
-   * Update an existing question. Requires admin auth.
-   */
-  async update(id: string, data: Partial<Question>): Promise<Question> {
-    const res = await api.put<ApiResponse<Question>>(`/questions/${id}`, data, true);
+  async update(id: string, data: Partial<AdminQuestion>): Promise<AdminQuestion> {
+    const res = await api.put<ApiResponse<AdminQuestion>>(`/questions/${id}`, data, true);
     return res.data;
   },
 
-  /**
-   * Delete a question. Requires admin auth.
-   */
   async delete(id: string): Promise<void> {
     await api.delete(`/questions/${id}`, true);
   },
 
-  /**
-   * Legacy subscribe shim — polls the API once and calls callback.
-   * Keeps compatibility with useQuestions hook without real-time updates.
-   * For real-time, you can poll with setInterval or upgrade to WebSockets later.
-   */
   subscribe(callback: (questions: Question[]) => void): () => void {
     let cancelled = false;
 
-    this.getAll()
-      .then((questions) => {
-        if (!cancelled) callback(questions);
+    api
+      .get<ApiResponse<Array<Question & { correctIndex?: number }>>>("/questions")
+      .then((res) => {
+        if (!cancelled) callback(res.data.map(stripCorrectIndex));
       })
-      .catch(console.error);
+      .catch(() => {
+        /* useQuestions / UI can handle empty */
+      });
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   },
 };

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { onAuthStateChanged, signOut, User } from "firebase/auth";
+import { onAuthStateChanged, User } from "firebase/auth";
+import { signOutAdmin } from "@/lib/adminSession";
 import { auth, db } from "@/lib/firebase";
 import {
   collection,
@@ -14,11 +15,11 @@ import {
   onSnapshot,
   serverTimestamp,
 } from "firebase/firestore";
-import type { Question } from "@/types/question";
+import type { AdminQuestion } from "@/types/question";
 
 export default function QuestionsPage() {
   const [user, setUser] = useState<User | null>(null);
-  const [questions, setQuestions] = useState<Question[]>([]);
+  const [questions, setQuestions] = useState<AdminQuestion[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Form State
@@ -42,7 +43,7 @@ export default function QuestionsPage() {
     if (!user) return;
     const q = query(collection(db, "questions"), orderBy("order"));
     const unsub = onSnapshot(q, (snap) => {
-      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() } as Question));
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() } as AdminQuestion));
       setQuestions(list);
     });
     return unsub;
@@ -62,7 +63,7 @@ export default function QuestionsPage() {
     setNewCorrect(0);
   };
 
-  const startEdit = (q: Question) => {
+  const startEdit = (q: AdminQuestion) => {
     setEditingId(q.id!);
     setEditText(q.text);
     setEditOptions([...q.options]);
@@ -108,7 +109,7 @@ export default function QuestionsPage() {
           </div>
           <div className="flex items-center gap-4">
             <a href="/admin" className="text-xs font-bold text-slate-500 hover:text-blue-900 uppercase tracking-wider">← Dashboard</a>
-            <button onClick={() => signOut(auth)} className="text-xs font-bold text-red-600 uppercase tracking-wider">Logout</button>
+            <button type="button" onClick={() => signOutAdmin()} className="text-xs font-bold text-red-600 uppercase tracking-wider">Logout</button>
           </div>
         </div>
       </header>

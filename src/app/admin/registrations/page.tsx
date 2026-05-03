@@ -14,7 +14,8 @@ import {
   getDoc
 } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
-import { onAuthStateChanged, signOut } from "firebase/auth";
+import { onAuthStateChanged } from "firebase/auth";
+import { signOutAdmin } from "@/lib/adminSession";
 
 interface Registration {
   id: string; // This is the fingerprint
@@ -130,7 +131,7 @@ export default function RegistrationsPage() {
           </div>
           <div className="flex items-center gap-4">
             <a href="/admin" className="text-xs font-bold text-slate-500 hover:text-blue-900 uppercase tracking-wider">← Dashboard</a>
-            <button onClick={() => signOut(auth)} className="text-xs font-bold text-red-600 uppercase tracking-wider">Logout</button>
+            <button type="button" onClick={() => signOutAdmin()} className="text-xs font-bold text-red-600 uppercase tracking-wider">Logout</button>
           </div>
         </div>
       </header>
