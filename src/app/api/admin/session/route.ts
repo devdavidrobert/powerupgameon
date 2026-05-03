@@ -29,10 +29,29 @@ export async function POST(req: Request) {
     return res;
   } catch (e: unknown) {
     const code = e && typeof e === "object" && "code" in e ? String((e as { code?: string }).code) : "";
+    const message = e instanceof Error ? e.message : "Unknown error";
+
     if (code === "FORBIDDEN_ADMIN") {
       return NextResponse.json({ success: false, message: "Admin access required." }, { status: 403 });
     }
-    return NextResponse.json({ success: false, message: "Invalid token." }, { status: 401 });
+
+    // Firebase Admin uses auth/* codes for ID token validation failures.
+    if (code.startsWith("auth/")) {
+      return NextResponse.json(
+        { success: false, message: "Invalid token.", errorCode: code },
+        { status: 401 }
+      );
+    }
+
+    console.error("Admin session creation failed:", { code, message });
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Auth server misconfigured.",
+        errorCode: code || "INTERNAL_AUTH_SETUP_ERROR",
+      },
+      { status: 500 }
+    );
   }
 }
 
