@@ -1,30 +1,17 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { verifyFirebaseIdToken } from "@/lib/firebaseToken";
-import { assertAdminAccess } from "@/lib/adminAuth";
 
-export async function middleware(request: NextRequest) {
-  const token = request.cookies.get("steam_admin_session")?.value;
-
-  if (!token) {
+/**
+ * Fast gate: no session cookie → login. Full verification runs in admin layout (Node, firebase-admin).
+ */
+export function middleware(request: NextRequest) {
+  if (!request.cookies.get("steam_admin_session")?.value) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("from", request.nextUrl.pathname);
     return NextResponse.redirect(url);
   }
-
-  try {
-    const payload = await verifyFirebaseIdToken(token);
-    assertAdminAccess(payload);
-    return NextResponse.next();
-  } catch {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.searchParams.set("from", request.nextUrl.pathname);
-    const res = NextResponse.redirect(url);
-    res.cookies.set("steam_admin_session", "", { httpOnly: true, path: "/", maxAge: 0 });
-    return res;
-  }
+  return NextResponse.next();
 }
 
 export const config = {

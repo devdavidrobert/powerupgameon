@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import type { Question } from "@/types/question";
 
@@ -51,10 +52,13 @@ export default function QuizBoard({
       {/* Improved Header: Aligned & Clean */}
       <div className="flex-shrink-0 flex flex-col gap-4 mb-4 px-1">
         
-        <img 
-            src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png" 
-            alt="Steam Energy" 
-            className="h-8 md:h-10 object-contain self-start"
+        <Image
+          src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png"
+          alt="Steam Energy"
+          width={768}
+          height={332}
+          className="h-8 md:h-10 w-auto object-contain self-start"
+          priority
         />
 
         <div className="flex items-center justify-between w-full border-b border-slate-100 pb-2">

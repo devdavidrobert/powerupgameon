@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import { useSearchParams } from "next/navigation";
 import { prizeService } from "@/services/prizeService";
 import { submissionService } from "@/services/submissionService";
 import ConfettiEffect from "@/components/shared/ConfettiEffect";
@@ -15,31 +14,22 @@ const SPIN_TOKEN_KEY = "steam_spin_token";
 const SPIN_DISPLAY_KEY = "steam_spin_display";
 
 export default function SpinWheel() {
-  const params = useSearchParams();
   const [name, setName] = useState("Challenger");
   const [score, setScore] = useState(0);
   const [total, setTotal] = useState(10);
 
   useEffect(() => {
     const raw = sessionStorage.getItem(SPIN_DISPLAY_KEY);
-    if (raw) {
-      try {
-        const j = JSON.parse(raw) as { name?: string; score?: number; total?: number };
-        if (j.name) setName(j.name);
-        if (typeof j.score === "number") setScore(j.score);
-        if (typeof j.total === "number") setTotal(j.total);
-        return;
-      } catch {
-        /* fall through */
-      }
+    if (!raw) return;
+    try {
+      const j = JSON.parse(raw) as { name?: string; score?: number; total?: number };
+      if (j.name) setName(j.name);
+      if (typeof j.score === "number") setScore(j.score);
+      if (typeof j.total === "number") setTotal(j.total);
+    } catch {
+      /* ignore */
     }
-    const qName = params.get("name");
-    const qScore = params.get("score");
-    const qTotal = params.get("total");
-    if (qName) setName(qName);
-    if (qScore) setScore(Number(qScore));
-    if (qTotal) setTotal(Number(qTotal));
-  }, [params]);
+  }, []);
 
   const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
 

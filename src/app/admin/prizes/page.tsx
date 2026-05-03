@@ -1,41 +1,37 @@
-// src/app/admin/prizes/page.tsx
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { signOutAdmin } from "@/lib/adminSession";
-import { auth, db } from "@/lib/firebase";
-import {
-  collection,
-  addDoc,
-  updateDoc,
-  deleteDoc,
-  doc,
-  query,
-  orderBy,
-  onSnapshot,
-  serverTimestamp,
-} from "firebase/firestore";
-
-interface Prize {
-  id: string;
-  name: string;
-  order: number;
-  isRealPrize: boolean; // ← NEW FIELD
-}
+import { auth } from "@/lib/firebase";
+import { prizeService } from "@/services/prizeService";
+import type { Prize } from "@/types/prize";
 
 export default function PrizesPage() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<unknown>(null);
   const [prizes, setPrizes] = useState<Prize[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Form states
   const [newPrizeName, setNewPrizeName] = useState("");
   const [newIsRealPrize, setNewIsRealPrize] = useState(true);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editIsRealPrize, setEditIsRealPrize] = useState(true);
+
+  const loadPrizes = useCallback(async () => {
+    try {
+      const list = await prizeService.getAll();
+      setPrizes(
+        list.map((p) => ({
+          ...p,
+          isRealPrize: p.isRealPrize ?? true,
+        }))
+      );
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => {
@@ -47,72 +43,81 @@ export default function PrizesPage() {
 
   useEffect(() => {
     if (!user) return;
-
-    const q = query(collection(db, "prizes"), orderBy("order"));
-    const unsub = onSnapshot(q, (snap) => {
-      const list = snap.docs.map((d) => ({
-        id: d.id,
-        ...d.data(),
-        isRealPrize: d.data().isRealPrize ?? true, // default to true for old prizes
-      } as Prize));
-      setPrizes(list);
-    });
-    return unsub;
-  }, [user]);
+    void loadPrizes();
+  }, [user, loadPrizes]);
 
   const addPrize = async () => {
     if (!newPrizeName.trim()) return;
-    await addDoc(collection(db, "prizes"), {
+    await prizeService.create({
       name: newPrizeName.trim(),
       order: prizes.length + 1,
       isRealPrize: newIsRealPrize,
-      createdAt: serverTimestamp(),
     });
     setNewPrizeName("");
     setNewIsRealPrize(true);
+    await loadPrizes();
   };
 
   const startEdit = (prize: Prize) => {
     setEditingId(prize.id);
     setEditName(prize.name);
-    setEditIsRealPrize(prize.isRealPrize);
+    setEditIsRealPrize(prize.isRealPrize ?? true);
   };
 
   const saveEdit = async () => {
     if (!editingId || !editName.trim()) return;
-    await updateDoc(doc(db, "prizes", editingId), {
+    await prizeService.update(editingId, {
       name: editName.trim(),
       isRealPrize: editIsRealPrize,
     });
     setEditingId(null);
+    await loadPrizes();
   };
 
   const deletePrize = async (id: string) => {
     if (!confirm("Delete this prize permanently?")) return;
-    await deleteDoc(doc(db, "prizes", id));
+    await prizeService.delete(id);
+    await loadPrizes();
   };
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center bg-slate-50">Loading...</div>;
-  if (!user) return <div className="min-h-screen flex items-center justify-center bg-slate-50">Access Denied — <a href="/admin" className="underline">Login</a></div>;
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center bg-slate-50">Loading...</div>;
+  }
+  if (!user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        Access Denied —{" "}
+        <a href="/admin" className="underline">
+          Login
+        </a>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans">
       <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
           <div className="flex items-center gap-4">
-            <img src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png" alt="Steam" className="h-8" />
+            <img
+              src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png"
+              alt="Steam"
+              className="h-8"
+            />
             <h1 className="text-sm font-bold text-slate-500 uppercase tracking-widest">Prizes & Wheel</h1>
           </div>
           <div className="flex gap-4">
-            <a href="/admin" className="text-xs font-bold text-slate-500 hover:text-blue-900 uppercase">← Dashboard</a>
-            <button type="button" onClick={() => signOutAdmin()} className="text-xs font-bold text-red-600 uppercase">Logout</button>
+            <a href="/admin" className="text-xs font-bold text-slate-500 hover:text-blue-900 uppercase">
+              ← Dashboard
+            </a>
+            <button type="button" onClick={() => signOutAdmin()} className="text-xs font-bold text-red-600 uppercase">
+              Logout
+            </button>
           </div>
         </div>
       </header>
 
       <main className="max-w-5xl mx-auto px-6 py-10">
-
-        {/* Add New Prize */}
         <div className="bg-white border border-slate-200 p-8 mb-10 shadow-sm">
           <h2 className="text-lg font-bold text-slate-900 uppercase mb-6">Add New Prize</h2>
           <div className="space-y-5">
@@ -121,7 +126,7 @@ export default function PrizesPage() {
               onChange={(e) => setNewPrizeName(e.target.value)}
               placeholder="e.g. Try Again Next Time"
               className="w-full px-4 py-3 border border-slate-300 focus:border-blue-900 outline-none"
-              onKeyDown={(e) => e.key === "Enter" && addPrize()}
+              onKeyDown={(e) => e.key === "Enter" && void addPrize()}
             />
 
             <div className="flex items-center gap-4">
@@ -133,22 +138,30 @@ export default function PrizesPage() {
                   newIsRealPrize ? "bg-green-600" : "bg-gray-300"
                 }`}
               >
-                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${newIsRealPrize ? "translate-x-6" : "translate-x-1"}`} />
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    newIsRealPrize ? "translate-x-6" : "translate-x-1"
+                  }`}
+                />
               </button>
               <span className={`text-sm font-bold ${newIsRealPrize ? "text-green-600" : "text-orange-600"}`}>
                 {newIsRealPrize ? "Yes – User wins this!" : "No – Just a message"}
               </span>
             </div>
 
-            <button onClick={addPrize} className="px-8 py-3 bg-blue-900 text-white font-bold uppercase tracking-wider hover:bg-blue-800">
+            <button
+              onClick={() => void addPrize()}
+              className="px-8 py-3 bg-blue-900 text-white font-bold uppercase tracking-wider hover:bg-blue-800"
+            >
               Add Prize
             </button>
           </div>
         </div>
 
-        {/* Prize List */}
         <div className="space-y-6">
-          <h3 className="text-sm font-bold text-slate-500 uppercase tracking-widest">Current Wheel Segments ({prizes.length})</h3>
+          <h3 className="text-sm font-bold text-slate-500 uppercase tracking-widest">
+            Current Wheel Segments ({prizes.length})
+          </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {prizes.map((p, i) => (
               <div key={p.id} className="bg-white border border-slate-200 p-6 hover:shadow-md transition">
@@ -174,7 +187,7 @@ export default function PrizesPage() {
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
                       className="w-full px-3 py-2 border border-slate-300 font-medium"
-                      onKeyDown={(e) => e.key === "Enter" && saveEdit()}
+                      onKeyDown={(e) => e.key === "Enter" && void saveEdit()}
                     />
 
                     <div className="flex items-center gap-4">
@@ -186,21 +199,42 @@ export default function PrizesPage() {
                           editIsRealPrize ? "bg-green-600" : "bg-gray-300"
                         }`}
                       >
-                        <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${editIsRealPrize ? "translate-x-6" : "translate-x-1"}`} />
+                        <span
+                          className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                            editIsRealPrize ? "translate-x-6" : "translate-x-1"
+                          }`}
+                        />
                       </button>
                     </div>
 
                     <div className="flex gap-2">
-                      <button onClick={saveEdit} className="flex-1 bg-green-600 text-white py-2 text-xs font-bold uppercase">Save</button>
-                      <button onClick={() => setEditingId(null)} className="flex-1 bg-slate-200 text-slate-700 py-2 text-xs font-bold uppercase">Cancel</button>
+                      <button
+                        onClick={() => void saveEdit()}
+                        className="flex-1 bg-green-600 text-white py-2 text-xs font-bold uppercase"
+                      >
+                        Save
+                      </button>
+                      <button
+                        onClick={() => setEditingId(null)}
+                        className="flex-1 bg-slate-200 text-slate-700 py-2 text-xs font-bold uppercase"
+                      >
+                        Cancel
+                      </button>
                     </div>
                   </div>
                 ) : (
                   <>
                     <p className="text-xl font-bold text-slate-900 mt-2">{p.name}</p>
                     <div className="flex gap-3 mt-6">
-                      <button onClick={() => startEdit(p)} className="text-blue-600 hover:text-blue-800 text-sm font-bold">Edit</button>
-                      <button onClick={() => deletePrize(p.id)} className="text-red-500 hover:text-red-700 text-sm font-bold">Delete</button>
+                      <button onClick={() => startEdit(p)} className="text-blue-600 hover:text-blue-800 text-sm font-bold">
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => void deletePrize(p.id)}
+                        className="text-red-500 hover:text-red-700 text-sm font-bold"
+                      >
+                        Delete
+                      </button>
                     </div>
                   </>
                 )}

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signInWithEmailAndPassword } from "firebase/auth";
@@ -23,6 +24,9 @@ function LoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ idToken }),
       });
+      if (sessionRes.status === 403) {
+        throw new Error("Admin access required.");
+      }
       if (!sessionRes.ok) {
         throw new Error("Session cookie could not be set.");
       }
@@ -40,10 +44,13 @@ function LoginForm() {
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 font-sans">
       <div className="w-full max-w-md bg-white p-8 md:p-12 border border-slate-200 shadow-sm">
         <div className="text-center mb-10">
-          <img
+          <Image
             src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png"
             alt="Steam Energy"
-            className="h-16 mx-auto mb-6 object-contain"
+            width={768}
+            height={332}
+            className="h-16 w-auto mx-auto mb-6 object-contain"
+            priority
           />
           <h1 className="text-sm font-bold text-slate-500 uppercase tracking-[0.2em] border-b border-slate-100 pb-4">
             Administrator Portal

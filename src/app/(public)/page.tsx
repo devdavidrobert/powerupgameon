@@ -46,9 +46,17 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    refreshSettings();
-    const poll = setInterval(refreshSettings, 60_000);
-    return () => clearInterval(poll);
+    const tick = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      void refreshSettings();
+    };
+    tick();
+    const poll = setInterval(tick, 120_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(poll);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, [refreshSettings]);
 
   useEffect(() => {
