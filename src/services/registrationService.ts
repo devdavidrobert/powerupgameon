@@ -42,7 +42,12 @@ export function useRegistration() {
       return true;
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.code === "SESSION_COOLDOWN" || err.code === "NAME_TAKEN") {
+        if (
+          err.code === "SESSION_COOLDOWN" ||
+          err.code === "NAME_TAKEN" ||
+          err.code === "CHALLENGE_NOT_STARTED" ||
+          err.code === "CHALLENGE_ENDED"
+        ) {
           alert(err.message);
         } else {
           alert("Registration failed. Please check your internet connection.");

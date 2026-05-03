@@ -1,17 +1,17 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import IdentityForm from "@/components/home/IdentityForm";
 import QuizBoard from "@/components/home/QuizBoard";
 import StepperHeader from "@/components/home/StepperHeader";
 import { useQuestions } from "@/hooks/useQuestions";
 import { useRegistration } from "@/services/registrationService";
 import { submissionService } from "@/services/submissionService";
+import { ApiError } from "@/lib/apiClient";
 import { getSessionId } from "@/lib/session";
-import { signInAnonymously } from "firebase/auth";
-import { auth, db } from "@/lib/firebase"; 
-import { doc, onSnapshot } from "firebase/firestore";
+import { settingsService } from "@/services/settingsService";
 
 export default function Home() {
   const router = useRouter();
@@ -27,51 +27,33 @@ export default function Home() {
   const [showLostModal, setShowLostModal] = useState(false);
   const [finalScore, setFinalScore] = useState(0);
 
-  // --- TIME LOGIC ---
+  // --- TIME LOGIC (API + coarse clock; avoids Firestore client + 1s global tick) ---
   const [startTime, setStartTime] = useState<Date | null>(null);
-  const [endTime, setEndTime] = useState<Date | null>(null); // NEW
-  const [now, setNow] = useState(new Date());
+  const [endTime, setEndTime] = useState<Date | null>(null);
+  const [now, setNow] = useState(() => new Date());
   const [loadingSettings, setLoadingSettings] = useState(true);
 
-  // 1. Auth Init & Settings Fetch
+  const refreshSettings = useCallback(async () => {
+    try {
+      const s = await settingsService.get();
+      setStartTime(s.challengeStartTime ? new Date(s.challengeStartTime) : null);
+      setEndTime(s.challengeEndTime ? new Date(s.challengeEndTime) : null);
+    } catch (e) {
+      console.error("Settings fetch failed:", e);
+    } finally {
+      setLoadingSettings(false);
+    }
+  }, []);
+
   useEffect(() => {
-    const initAuth = async () => {
-      try {
-        await signInAnonymously(auth);
-      } catch (error) {
-        console.error("Auth failed:", error);
-      }
-    };
-    initAuth();
+    refreshSettings();
+    const poll = setInterval(refreshSettings, 60_000);
+    return () => clearInterval(poll);
+  }, [refreshSettings]);
 
-    // Subscribe to Settings
-    const unsubSettings = onSnapshot(doc(db, "settings", "general"), (snapshot) => {
-        if (snapshot.exists()) {
-            const data = snapshot.data();
-            
-            // Set Start Time
-            if (data.challengeStartTime) {
-                setStartTime(data.challengeStartTime.toDate());
-            } else {
-                setStartTime(null);
-            }
-
-            // Set End Time (NEW)
-            if (data.challengeEndTime) {
-                setEndTime(data.challengeEndTime.toDate());
-            } else {
-                setEndTime(null);
-            }
-        }
-        setLoadingSettings(false);
-    });
-
-    const timer = setInterval(() => setNow(new Date()), 1000);
-
-    return () => {
-        unsubSettings();
-        clearInterval(timer);
-    };
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 5000);
+    return () => clearInterval(t);
   }, []);
 
   // 2. Initialize Answers
@@ -115,15 +97,27 @@ export default function Home() {
       if (sub.percentage < 100) {
         setShowLostModal(true);
       } else {
-        router.push(
-          `/spin?name=${encodeURIComponent(fullName)}` +
-            `&score=${sub.score}` +
-            `&total=${sub.total}` +
-            `&sessionId=${sessionId}`
+        if (!sub.spinToken) {
+          alert("Could not start the wheel. Please try submitting again or contact support.");
+          return;
+        }
+        sessionStorage.setItem("steam_spin_token", sub.spinToken);
+        sessionStorage.setItem(
+          "steam_spin_display",
+          JSON.stringify({
+            name: fullName,
+            score: sub.score,
+            total: sub.total,
+          })
         );
+        router.push("/spin");
       }
-    } catch {
-      alert("Submission failed. Please check your connection.");
+    } catch (err) {
+      if (err instanceof ApiError && (err.code === "CHALLENGE_NOT_STARTED" || err.code === "CHALLENGE_ENDED")) {
+        alert(err.message);
+      } else {
+        alert("Submission failed. Please check your connection.");
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -151,10 +145,12 @@ export default function Home() {
         </div>
 
         <div className="relative z-10 w-full max-w-lg bg-white/80 backdrop-blur-md border border-slate-200 shadow-xl rounded-2xl p-10 text-center animate-fade-in">
-             <img 
-                src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png" 
-                alt="Steam Energy" 
-                className="h-20 object-contain mx-auto mb-8 grayscale opacity-70"
+             <Image
+                src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png"
+                alt="Steam Energy"
+                width={768}
+                height={332}
+                className="h-20 w-auto object-contain mx-auto mb-8 grayscale opacity-70"
             />
             
             <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
@@ -190,10 +186,12 @@ export default function Home() {
         </div>
 
         <div className="relative z-10 w-full max-w-lg bg-white/80 backdrop-blur-md border border-slate-200 shadow-xl rounded-2xl p-10 text-center animate-fade-in">
-             <img 
-                src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png" 
-                alt="Steam Energy" 
-                className="h-20 object-contain mx-auto mb-8"
+             <Image
+                src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png"
+                alt="Steam Energy"
+                width={768}
+                height={332}
+                className="h-20 w-auto object-contain mx-auto mb-8"
             />
             
             <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
@@ -257,7 +255,13 @@ export default function Home() {
         </main>
 
         <footer className="py-6 text-center">
-          <img src="https://kenafricbev.com/assets/images/KENAFRIC%20BLACK%20LOGO.png" alt="Kenafric" className="h-10 mx-auto" />
+          <Image
+            src="https://kenafricbev.com/assets/images/KENAFRIC%20BLACK%20LOGO.png"
+            alt="Kenafric"
+            width={200}
+            height={80}
+            className="h-10 w-auto mx-auto"
+          />
         </footer>
       </div>
 

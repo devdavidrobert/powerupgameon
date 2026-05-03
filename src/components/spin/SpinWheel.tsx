@@ -11,12 +11,36 @@ const SEGMENT_COLORS = ["#002060", "#F59E0B", "#FFFFFF"];
 const ROTATION_LOOPS = 5;
 const DEFAULT_SPIN_MS = 5000;
 
+const SPIN_TOKEN_KEY = "steam_spin_token";
+const SPIN_DISPLAY_KEY = "steam_spin_display";
+
 export default function SpinWheel() {
   const params = useSearchParams();
-  const name = params.get("name") || "Challenger";
-  const score = Number(params.get("score") || 0);
-  const total = Number(params.get("total") || 10);
-  const sessionId = params.get("sessionId") || "";
+  const [name, setName] = useState("Challenger");
+  const [score, setScore] = useState(0);
+  const [total, setTotal] = useState(10);
+
+  useEffect(() => {
+    const raw = sessionStorage.getItem(SPIN_DISPLAY_KEY);
+    if (raw) {
+      try {
+        const j = JSON.parse(raw) as { name?: string; score?: number; total?: number };
+        if (j.name) setName(j.name);
+        if (typeof j.score === "number") setScore(j.score);
+        if (typeof j.total === "number") setTotal(j.total);
+        return;
+      } catch {
+        /* fall through */
+      }
+    }
+    const qName = params.get("name");
+    const qScore = params.get("score");
+    const qTotal = params.get("total");
+    if (qName) setName(qName);
+    if (qScore) setScore(Number(qScore));
+    if (qTotal) setTotal(Number(qTotal));
+  }, [params]);
+
   const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
 
   const [prizes, setPrizes] = useState<Prize[]>([]);
@@ -38,8 +62,11 @@ export default function SpinWheel() {
   }, []);
 
   const spin = async () => {
-    if (isSpinning || prize || !sessionId) {
-      if (!sessionId) setError("Session expired. Please start again.");
+    const spinToken =
+      typeof window !== "undefined" ? sessionStorage.getItem(SPIN_TOKEN_KEY) || "" : "";
+
+    if (isSpinning || prize || !spinToken) {
+      if (!spinToken) setError("Session expired. Please start again from the quiz.");
       return;
     }
 
@@ -47,7 +74,7 @@ export default function SpinWheel() {
     setError("");
 
     try {
-      const result = await submissionService.spin(sessionId);
+      const result = await submissionService.spin(spinToken);
       const won = result.prize;
       const duration = result.animationDuration || DEFAULT_SPIN_MS;
       setTransitionMs(duration);
@@ -81,6 +108,8 @@ export default function SpinWheel() {
         if (won.isRealPrize) {
           ConfettiEffect.trigger();
         }
+        sessionStorage.removeItem(SPIN_TOKEN_KEY);
+        sessionStorage.removeItem(SPIN_DISPLAY_KEY);
         setIsSpinning(false);
       }, duration + 500);
     } catch {

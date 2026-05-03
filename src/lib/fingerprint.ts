@@ -1,4 +1,5 @@
 // src/lib/fingerprint.ts
+// Deprecated for registration flows — prefer server-side session IDs. Kept only for legacy/debug; avoid for privacy-sensitive products.
 import { generateUUID } from './utils';
 
 /**

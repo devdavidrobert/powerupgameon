@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { verifyFirebaseIdToken } from "@/lib/firebaseToken";
+import { assertAdminAccess } from "@/lib/adminAuth";
 
 export async function middleware(request: NextRequest) {
   const token = request.cookies.get("steam_admin_session")?.value;
@@ -13,7 +14,8 @@ export async function middleware(request: NextRequest) {
   }
 
   try {
-    await verifyFirebaseIdToken(token);
+    const payload = await verifyFirebaseIdToken(token);
+    assertAdminAccess(payload);
     return NextResponse.next();
   } catch {
     const url = request.nextUrl.clone();

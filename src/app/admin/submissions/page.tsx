@@ -1,158 +1,101 @@
 // src/app/admin/submissions/page.tsx
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import {
-  collection,
-  query,
-  orderBy,
-  onSnapshot,
-  Timestamp,
-  writeBatch,
-  doc,
-  serverTimestamp,
-  where,
-  getDocs,
-  getDoc
-} from "firebase/firestore";
-import { initializeApp, getApps, getApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
-import { getAuth, onAuthStateChanged } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { onAuthStateChanged } from "firebase/auth";
 import { signOutAdmin } from "@/lib/adminSession";
-
-// --- INLINE FIREBASE INITIALIZATION ---
-const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-};
-
-const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-const db = getFirestore(app);
-const auth = getAuth(app);
-// --------------------------------------
-
-interface Submission {
-  id: string;
-  fullName: string;
-  firstName: string;
-  lastName: string;
-  ip: string;
-  score: number;
-  total: number;
-  percentage: number;
-  prize: string;
-  submittedAt: Timestamp;
-}
-
-// Helper for name normalization
-const normalizeName = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ");
+import { submissionService, type Submission } from "@/services/submissionService";
+import { prizeService } from "@/services/prizeService";
+import { raffleService, type RaffleWinner } from "@/services/raffleService";
+import { api } from "@/lib/apiClient";
 
 export default function SubmissionsPage() {
   const router = useRouter();
   const [submissions, setSubmissions] = useState<Submission[]>([]);
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
+  const [listLoading, setListLoading] = useState(false);
 
-  // Toggle States
   const [showRaffle, setShowRaffle] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
-  
-  // Real Prize Filter State
+
   const [realPrizeNames, setRealPrizeNames] = useState<Set<string>>(new Set());
   const [filterRealOnly, setFilterRealOnly] = useState(false);
 
-  // Deletion State
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
 
-  // Winner Selection State
   const [winnerCount, setWinnerCount] = useState<number>(1);
   const [minScoreFilter, setMinScoreFilter] = useState<number>(0);
   const [prizeOnlyFilter, setPrizeOnlyFilter] = useState<boolean>(false);
-  const [winners, setWinners] = useState<Submission[]>([]);
+  const [winners, setWinners] = useState<RaffleWinner[]>([]);
   const [showWinnersModal, setShowWinnersModal] = useState(false);
   const [isRandomizing, setIsRandomizing] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     const unsubAuth = onAuthStateChanged(auth, (u) => {
       setUser(u);
       setLoading(false);
     });
-
     return unsubAuth;
   }, []);
 
-  // Fetch Submissions
+  const loadAllSubmissions = useCallback(async () => {
+    setListLoading(true);
+    const acc: Submission[] = [];
+    let cursor: string | null | undefined;
+    try {
+      do {
+        const page = await submissionService.listPage(100, cursor);
+        acc.push(...page.data);
+        cursor = page.hasMore && page.nextCursor ? page.nextCursor : undefined;
+      } while (cursor);
+      setSubmissions(acc);
+    } catch (e) {
+      console.error(e);
+      alert("Failed to load submissions.");
+    } finally {
+      setListLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (!user) return;
+    loadAllSubmissions();
+  }, [user, loadAllSubmissions]);
 
-    const q = query(
-      collection(db, "submissions"),
-      orderBy("submittedAt", "desc")
-    );
-
-    const unsub = onSnapshot(q, (snapshot) => {
-      const data = snapshot.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data(),
-      })) as Submission[];
-      setSubmissions(data);
-    });
-
-    return unsub;
-  }, [user]);
-
-  // Fetch Prizes to identify "Real" prizes
   useEffect(() => {
     if (!user) return;
-    
-    const fetchPrizes = async () => {
-        try {
-            const q = query(collection(db, "prizes"));
-            const snap = await getDocs(q);
-            const realSet = new Set<string>();
-            snap.forEach(doc => {
-                const data = doc.data();
-                // Check if prize is marked as real (defaulting to true if undefined is risky, but logic depends on your prize setup. 
-                // Based on previous files, isRealPrize is explicit now.)
-                if (data.isRealPrize === true) {
-                    realSet.add(data.name);
-                }
-            });
-            setRealPrizeNames(realSet);
-        } catch (e) {
-            console.error("Error fetching prizes for filter", e);
-        }
+    const loadPrizes = async () => {
+      try {
+        const prizes = await prizeService.getAll();
+        const realSet = new Set<string>();
+        prizes.forEach((p) => {
+          if (p.isRealPrize === true) realSet.add(p.name);
+        });
+        setRealPrizeNames(realSet);
+      } catch (e) {
+        console.error("Error fetching prizes for filter", e);
+      }
     };
-    fetchPrizes();
+    loadPrizes();
   }, [user]);
 
-  // Helper to generate CSV
+  const formatSubmitted = (sub: Submission) => {
+    if (!sub.submittedAt) return { d: "", t: "" };
+    const dt = new Date(sub.submittedAt);
+    return { d: dt.toLocaleDateString(), t: dt.toLocaleTimeString() };
+  };
+
   const downloadCSV = (data: Submission[], filename: string) => {
     if (data.length === 0) return;
-
     const headers = ["ID", "Full Name", "Score", "Total", "Percentage", "Prize", "Date", "Time"];
-    const rows = data.map(sub => [
-        sub.id,
-        `"${sub.fullName}"`,
-        sub.score,
-        sub.total,
-        `${sub.percentage}%`,
-        sub.prize,
-        sub.submittedAt?.toDate().toLocaleDateString() || "",
-        sub.submittedAt?.toDate().toLocaleTimeString() || ""
-    ]);
-
-    const csvContent = [
-        headers.join(","),
-        ...rows.map(r => r.join(","))
-    ].join("\n");
-
+    const rows = data.map((sub) => {
+      const { d, t } = formatSubmitted(sub);
+      return [sub.id, `"${sub.fullName}"`, sub.score, sub.total, `${sub.percentage}%`, sub.prize, d, t];
+    });
+    const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -163,154 +106,69 @@ export default function SubmissionsPage() {
     document.body.removeChild(link);
   };
 
-  // --- ROBUST DELETE FUNCTIONALITY ---
+  const downloadWinnersCSV = (data: RaffleWinner[], filename: string) => {
+    if (data.length === 0) return;
+    const headers = ["ID", "Full Name", "Score", "Percentage", "Prize"];
+    const rows = data.map((w) => [w.id, `"${w.fullName}"`, w.score, `${w.percentage}%`, w.prize]);
+    const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", filename);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   const handleDelete = async (submissionId: string, fullName: string) => {
-    if (!confirm(`Are you sure you want to completely wipe records for "${fullName}"?\n\nThis will delete:\n1. This submission\n2. Their registration\n3. ALL other records linked to their IP address`)) {
-        return;
+    if (
+      !confirm(
+        `Are you sure you want to completely wipe records for "${fullName}"?\n\nThis will delete:\n1. This submission\n2. Their registration\n3. ALL other records linked to their IP address`
+      )
+    ) {
+      return;
     }
-
     setIsDeleting(submissionId);
-
     try {
-        const batch = writeBatch(db);
-        const subRef = doc(db, "submissions", submissionId);
-        
-        batch.delete(subRef);
-
-        const regRef = doc(db, "registrations", submissionId);
-        const regSnap = await getDoc(regRef);
-
-        if (regSnap.exists()) {
-            const regData = regSnap.data();
-            const targetIP = regData.ip;
-            const targetNormalizedName = regData.normalizedName;
-
-            batch.delete(regRef);
-
-            if (targetNormalizedName) {
-                batch.delete(doc(db, "registrations", `name_${targetNormalizedName}`));
-            }
-
-            if (targetIP && targetIP !== "unknown") {
-                const ipQuery = query(collection(db, "registrations"), where("ip", "==", targetIP));
-                const ipSnap = await getDocs(ipQuery);
-
-                ipSnap.forEach((d) => {
-                    if (d.id !== submissionId) {
-                        batch.delete(d.ref);
-                        batch.delete(doc(db, "submissions", d.id));
-                        const dData = d.data();
-                        if (dData.normalizedName) {
-                            batch.delete(doc(db, "registrations", `name_${dData.normalizedName}`));
-                        }
-                    }
-                });
-            }
-        } else {
-             const fallbackNormalized = normalizeName(fullName);
-             batch.delete(doc(db, "registrations", `name_${fallbackNormalized}`));
-        }
-
-        await batch.commit();
-        alert("Record and all related data wiped successfully.");
-
-    } catch (err: any) {
-        console.error("Delete failed:", err);
-        alert("Failed to delete records: " + err.message);
+      await api.delete(`/submissions/${encodeURIComponent(submissionId)}`, true);
+      await loadAllSubmissions();
+      alert("Record and all related data wiped successfully.");
+    } catch (err: unknown) {
+      console.error("Delete failed:", err);
+      const msg = err instanceof Error ? err.message : "Unknown error";
+      alert("Failed to delete records: " + msg);
     } finally {
-        setIsDeleting(null);
+      setIsDeleting(null);
     }
   };
 
-  // Fisher-Yates Shuffle Algorithm with Filtering
-  const handlePickWinners = () => {
+  const handlePickWinners = async () => {
     if (winnerCount <= 0) {
-        alert("Please enter a valid number of winners (at least 1).");
-        return;
+      alert("Please enter a valid number of winners (at least 1).");
+      return;
     }
-    
-    let pool = [...submissions];
-
-    if (minScoreFilter > 0) {
-        pool = pool.filter(s => s.score >= minScoreFilter);
-    }
-
-    if (prizeOnlyFilter) {
-        pool = pool.filter(s => s.prize !== "Nothing");
-    }
-
-    if (pool.length === 0) {
-        alert("No submissions match your selected criteria.");
-        return;
-    }
-
-    if (winnerCount > pool.length) {
-        alert(`Only ${pool.length} players match your criteria. Cannot pick ${winnerCount} winners.`);
-        return;
-    }
-
     setIsRandomizing(true);
-
-    setTimeout(() => {
-        const shuffled = [...pool];
-        for (let i = shuffled.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-        }
-
-        const selected = shuffled.slice(0, winnerCount);
-        setWinners(selected);
-        setShowWinnersModal(true);
-        setIsRandomizing(false);
-    }, 800);
+    try {
+      const result = await raffleService.createRaffle({
+        winnerCount,
+        minScore: minScoreFilter,
+        prizeWinnersOnly: prizeOnlyFilter,
+      });
+      setWinners(result.winners);
+      setShowWinnersModal(true);
+    } catch (err: unknown) {
+      console.error(err);
+      const msg = err instanceof Error ? err.message : "Raffle failed.";
+      alert(msg);
+    } finally {
+      setIsRandomizing(false);
+    }
   };
 
-  // Function to save winners to Firestore and redirect
-  const saveWinnersAndRedirect = async () => {
-    if (winners.length === 0) return;
-    setIsSaving(true);
-    
-    try {
-      const batch = writeBatch(db);
-      
-      // 1. Create a specific Raffle Name/Event
-      const rafflesRef = collection(db, "raffles");
-      const newRaffleRef = doc(rafflesRef);
-      const now = new Date();
-      const raffleName = `Raffle Draw - ${now.toLocaleDateString()} ${now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-      
-      batch.set(newRaffleRef, {
-        name: raffleName,
-        createdAt: serverTimestamp(),
-        winnerCount: winners.length,
-      });
-
-      // 2. Save Winners attached to this Raffle
-      const winnersCollectionRef = collection(db, "raffle_winners");
-
-      winners.forEach((winner) => {
-        const newDocRef = doc(winnersCollectionRef);
-        batch.set(newDocRef, {
-          raffleId: newRaffleRef.id,
-          raffleName: raffleName,
-          originalSubmissionId: winner.id,
-          fullName: winner.fullName,
-          prize: winner.prize,
-          score: winner.score,
-          percentage: winner.percentage,
-          submittedAt: winner.submittedAt,
-          selectedAt: serverTimestamp(),
-          giftReceived: false, 
-        });
-      });
-
-      await batch.commit();
-      router.push("/admin/winners");
-    } catch (error) {
-      console.error("Error saving winners:", error);
-      alert("Failed to save winners. Please try again.");
-      setIsSaving(false);
-    }
+  const goToWinnersPage = () => {
+    setShowWinnersModal(false);
+    router.push("/admin/winners");
   };
 
   // --- DERIVED STATE: Filtered Submissions ---
@@ -352,7 +210,7 @@ export default function SubmissionsPage() {
       {/* --- WINNERS MODAL --- */}
       {showWinnersModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => !isSaving && setShowWinnersModal(false)}></div>
+            <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setShowWinnersModal(false)}></div>
             <div className="bg-white w-full max-w-2xl rounded-sm shadow-2xl relative z-10 overflow-hidden flex flex-col max-h-[90vh]">
                 <div className="bg-blue-900 p-6 flex justify-between items-center shrink-0">
                     <div className="flex items-center gap-3">
@@ -364,7 +222,7 @@ export default function SubmissionsPage() {
                             <p className="text-blue-200 text-xs font-bold uppercase tracking-widest">Randomly Selected Winners</p>
                         </div>
                     </div>
-                    <button onClick={() => setShowWinnersModal(false)} disabled={isSaving} className="text-blue-300 hover:text-white transition-colors disabled:opacity-50">
+                    <button type="button" onClick={() => setShowWinnersModal(false)} className="text-blue-300 hover:text-white transition-colors">
                         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                     </button>
                 </div>
@@ -389,29 +247,24 @@ export default function SubmissionsPage() {
                 </div>
 
                 <div className="p-6 bg-slate-50 border-t border-slate-200 text-center shrink-0 flex flex-col sm:flex-row gap-3 justify-center">
-                    <button 
-                        onClick={() => downloadCSV(winners, `steam_winners_${new Date().toISOString().split('T')[0]}.csv`)}
-                        disabled={isSaving}
-                        className="bg-slate-200 text-slate-700 px-6 py-3 font-bold text-sm uppercase tracking-widest hover:bg-slate-300 transition-colors disabled:opacity-50"
+                    <button
+                        type="button"
+                        onClick={() =>
+                          downloadWinnersCSV(winners, `steam_winners_${new Date().toISOString().split("T")[0]}.csv`)
+                        }
+                        className="bg-slate-200 text-slate-700 px-6 py-3 font-bold text-sm uppercase tracking-widest hover:bg-slate-300 transition-colors"
                     >
                         Export CSV
                     </button>
-                    <button 
-                        onClick={saveWinnersAndRedirect}
-                        disabled={isSaving}
+                    <button
+                        type="button"
+                        onClick={goToWinnersPage}
                         className="bg-green-600 text-white px-8 py-3 font-bold text-sm uppercase tracking-widest hover:bg-green-700 transition-colors shadow-lg shadow-green-900/10 flex items-center justify-center gap-2 flex-1"
                     >
-                         {isSaving ? (
-                             <>
-                                <svg className="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-                                Saving...
-                             </>
-                         ) : (
-                             <>
-                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-                                Save & View Winners List
-                             </>
-                         )}
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                        </svg>
+                        View Winners List
                     </button>
                 </div>
             </div>
@@ -679,10 +532,10 @@ export default function SubmissionsPage() {
                         <td className="px-6 py-4 text-right">
                             <div className="flex flex-col items-end">
                                 <span className="text-xs font-bold text-slate-700">
-                                    {sub.submittedAt?.toDate().toLocaleDateString()}
+                                    {formatSubmitted(sub).d}
                                 </span>
                                 <span className="text-[10px] font-medium text-slate-400">
-                                    {sub.submittedAt?.toDate().toLocaleTimeString()}
+                                    {formatSubmitted(sub).t}
                                 </span>
                             </div>
                         </td>

@@ -14,6 +14,8 @@ export interface Submission {
   percentage: number;
   prize: string;
   status: string;
+  spinToken?: string;
+  submittedAt?: string;
 }
 
 interface ApiResponse<T> {
@@ -57,12 +59,31 @@ export const submissionService = {
 
   /**
    * Server-side wheel outcome (inventory limits enforced on the API).
+   * Uses short-lived spinToken from a perfect-score submission (not sessionId).
    */
-  async spin(sessionId: string): Promise<SpinResponseData> {
+  async spin(spinToken: string): Promise<SpinResponseData> {
     const res = await api.post<ApiResponse<SpinResponseData>>("/spin", {
-      sessionId,
+      spinToken,
     });
     return res.data;
+  },
+
+  /**
+   * Admin: paginated submissions (repeat with nextCursor until exhausted).
+   */
+  async listPage(limit: number, cursor?: string | null): Promise<{
+    data: Submission[];
+    nextCursor: string | null;
+    hasMore: boolean;
+  }> {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (cursor) params.set("cursor", cursor);
+    return api.get<{
+      success: boolean;
+      data: Submission[];
+      nextCursor: string | null;
+      hasMore: boolean;
+    }>(`/submissions?${params}`, true);
   },
 
   async updatePrize(_sessionId: string, _prize: string): Promise<void> {
