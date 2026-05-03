@@ -1,6 +1,11 @@
 /**
  * raffleService.ts
  * All raffle operations through the REST API.
+ *
+ * Note: dates are returned as ISO strings from the API (serialized by
+ * serializeDocData on the server). The winners page no longer reads
+ * Firestore directly — it uses this service exclusively, which means all
+ * auth goes through the server-side Firebase ID token middleware.
  */
 
 import { api } from "@/lib/apiClient";
@@ -9,6 +14,7 @@ export interface Raffle {
   id: string;
   name: string;
   winnerCount: number;
+  /** ISO 8601 string from the REST API */
   createdAt: string;
 }
 
@@ -22,6 +28,7 @@ export interface RaffleWinner {
   score: number;
   percentage: number;
   giftReceived: boolean;
+  /** ISO 8601 string from the REST API */
   selectedAt: string;
 }
 
@@ -38,7 +45,7 @@ export const raffleService = {
 
   async getWinners(raffleId: string): Promise<RaffleWinner[]> {
     const res = await api.get<ApiResponse<RaffleWinner[]>>(
-      `/raffles/${raffleId}/winners`,
+      `/raffles/${encodeURIComponent(raffleId)}/winners`,
       true
     );
     return res.data;
@@ -58,6 +65,10 @@ export const raffleService = {
   },
 
   async updateGiftStatus(winnerId: string, giftReceived: boolean): Promise<void> {
-    await api.patch(`/raffles/winners/${winnerId}`, { giftReceived }, true);
+    await api.patch(
+      `/raffles/winners/${encodeURIComponent(winnerId)}`,
+      { giftReceived },
+      true
+    );
   },
 };

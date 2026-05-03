@@ -1,10 +1,10 @@
 // src/hooks/useAuth.ts
 import { useState, useEffect } from "react";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 
-export function useAuth() {
-  const [user, setUser] = useState<any>(null);
+export function useAuth(): { user: User | null; loading: boolean } {
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
