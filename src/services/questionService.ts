@@ -64,7 +64,8 @@ export const questionService = {
         if (!cancelled) callback(res.data.map(stripCorrectIndex));
       })
       .catch(() => {
-        /* useQuestions / UI can handle empty */
+        // Must still notify subscribers or useQuestions keeps loading forever.
+        if (!cancelled) callback([]);
       });
 
     return () => {

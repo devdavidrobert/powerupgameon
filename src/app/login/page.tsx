@@ -1,14 +1,19 @@
 "use client";
 
 import Image from "next/image";
-import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 
 function LoginForm() {
   const router = useRouter();
-  const params = useSearchParams();
+  const [returnTo, setReturnTo] = useState("/admin");
+
+  useEffect(() => {
+    const from = new URLSearchParams(window.location.search).get("from");
+    if (from && from.startsWith("/admin")) setReturnTo(from);
+  }, []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -30,8 +35,7 @@ function LoginForm() {
       if (!sessionRes.ok) {
         throw new Error("Session cookie could not be set.");
       }
-      const dest = params.get("from") || "/admin";
-      router.replace(dest.startsWith("/admin") ? dest : "/admin");
+      router.replace(returnTo.startsWith("/admin") ? returnTo : "/admin");
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Login failed.";
       alert(message);
@@ -104,17 +108,5 @@ function LoginForm() {
 }
 
 export default function LoginPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 font-sans">
-          <div className="w-full max-w-md bg-white p-8 md:p-12 border border-slate-200 shadow-sm text-center text-sm text-slate-500">
-            Loading…
-          </div>
-        </div>
-      }
-    >
-      <LoginForm />
-    </Suspense>
-  );
+  return <LoginForm />;
 }
