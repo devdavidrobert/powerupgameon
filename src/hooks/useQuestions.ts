@@ -9,6 +9,13 @@ export function useQuestions() {
 
   useEffect(() => {
     let cancelled = false;
+
+    // Safety timeout: if the API takes longer than 10 s (e.g. Render cold-start),
+    // unblock the UI rather than leaving users on the loading screen forever.
+    const safetyTimer = setTimeout(() => {
+      if (!cancelled) setLoading(false);
+    }, 10_000);
+
     questionService
       .getAll()
       .then((data) => {
@@ -18,10 +25,15 @@ export function useQuestions() {
         if (!cancelled) setQuestions([]);
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          clearTimeout(safetyTimer);
+          setLoading(false);
+        }
       });
+
     return () => {
       cancelled = true;
+      clearTimeout(safetyTimer);
     };
   }, []);
 

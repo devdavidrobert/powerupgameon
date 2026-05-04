@@ -21,7 +21,7 @@ export default function Home() {
   const [lastName, setLastName] = useState("");
   const [answers, setAnswers] = useState<number[]>([]);
   const { registerAndStart, isLoading: isRegistering } = useRegistration();
-  
+
   // Submission States
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showLostModal, setShowLostModal] = useState(false);
@@ -34,13 +34,21 @@ export default function Home() {
   const [loadingSettings, setLoadingSettings] = useState(true);
 
   const refreshSettings = useCallback(async () => {
+    // Safety timeout: if the API takes longer than 10 s (e.g. Render cold-start),
+    // unblock the UI rather than leaving users on the loading screen forever.
+    const safetyTimer = setTimeout(() => {
+      setLoadingSettings(false);
+    }, 10_000);
+
     try {
       const s = await settingsService.get();
       setStartTime(s.challengeStartTime ? new Date(s.challengeStartTime) : null);
       setEndTime(s.challengeEndTime ? new Date(s.challengeEndTime) : null);
     } catch (e) {
       console.error("Settings fetch failed:", e);
+      // Do NOT re-throw — we still want to clear loadingSettings below.
     } finally {
+      clearTimeout(safetyTimer);
       setLoadingSettings(false);
     }
   }, []);
@@ -156,32 +164,32 @@ export default function Home() {
         </div>
 
         <div className="relative z-10 w-full max-w-lg bg-white/80 backdrop-blur-md border border-slate-200 shadow-xl rounded-2xl p-10 text-center animate-fade-in">
-             <Image
-                src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png"
-                alt="Steam Energy"
-                width={768}
-                height={332}
-                className="h-20 w-auto object-contain mx-auto mb-8 grayscale opacity-70"
-            />
-            
-            <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
-                Challenge Closed
-            </h1>
-            <p className="text-slate-500 font-bold uppercase tracking-widest text-xs mb-8">
-                The Steam Energy Challenge has ended.
-            </p>
+          <Image
+            src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png"
+            alt="Steam Energy"
+            width={768}
+            height={332}
+            className="h-20 w-auto object-contain mx-auto mb-8 grayscale opacity-70"
+          />
 
-            <div className="bg-slate-100 text-slate-600 rounded-xl p-6 mb-8 border border-slate-200">
-                <p className="font-bold text-sm mb-2">Thank you for participating!</p>
-                <p className="text-xs leading-relaxed">
-                   Winners tuone uko nyuma ya tent. Follow our social media pages for updates from the team.
-                </p>
-            </div>
-            
-            <div className="flex items-center justify-center gap-2 text-xs font-bold text-red-400 uppercase tracking-wider">
-               <span className="w-2 h-2 bg-red-400 rounded-full"></span>
-               Submission Period Ended
-            </div>
+          <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
+            Challenge Closed
+          </h1>
+          <p className="text-slate-500 font-bold uppercase tracking-widest text-xs mb-8">
+            The Steam Energy Challenge has ended.
+          </p>
+
+          <div className="bg-slate-100 text-slate-600 rounded-xl p-6 mb-8 border border-slate-200">
+            <p className="font-bold text-sm mb-2">Thank you for participating!</p>
+            <p className="text-xs leading-relaxed">
+              Winners tuone uko nyuma ya tent. Follow our social media pages for updates from the team.
+            </p>
+          </div>
+
+          <div className="flex items-center justify-center gap-2 text-xs font-bold text-red-400 uppercase tracking-wider">
+            <span className="w-2 h-2 bg-red-400 rounded-full"></span>
+            Submission Period Ended
+          </div>
         </div>
       </div>
     );
@@ -197,35 +205,35 @@ export default function Home() {
         </div>
 
         <div className="relative z-10 w-full max-w-lg bg-white/80 backdrop-blur-md border border-slate-200 shadow-xl rounded-2xl p-10 text-center animate-fade-in">
-             <Image
-                src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png"
-                alt="Steam Energy"
-                width={768}
-                height={332}
-                className="h-20 w-auto object-contain mx-auto mb-8"
-            />
-            
-            <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
-                Coming Soon
-            </h1>
-            <p className="text-slate-500 font-bold uppercase tracking-widest text-xs mb-8">
-                The challenge will be starting soon.
-            </p>
+          <Image
+            src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png"
+            alt="Steam Energy"
+            width={768}
+            height={332}
+            className="h-20 w-auto object-contain mx-auto mb-8"
+          />
 
-            <div className="bg-slate-900 text-white rounded-xl p-6 mb-8 shadow-lg shadow-blue-900/20">
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Be Ready At:</p>
-                <p className="text-xl md:text-2xl font-bold text-yellow-400">
-                    {startTime.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}
-                </p>
-                <p className="text-3xl md:text-4xl font-black mt-2">
-                    {startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </p>
-            </div>
-            
-            <div className="flex items-center justify-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-wider">
-               <span className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></span>
-               System Standby
-            </div>
+          <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
+            Coming Soon
+          </h1>
+          <p className="text-slate-500 font-bold uppercase tracking-widest text-xs mb-8">
+            The challenge will be starting soon.
+          </p>
+
+          <div className="bg-slate-900 text-white rounded-xl p-6 mb-8 shadow-lg shadow-blue-900/20">
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Be Ready At:</p>
+            <p className="text-xl md:text-2xl font-bold text-yellow-400">
+              {startTime.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}
+            </p>
+            <p className="text-3xl md:text-4xl font-black mt-2">
+              {startTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+            </p>
+          </div>
+
+          <div className="flex items-center justify-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-wider">
+            <span className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></span>
+            System Standby
+          </div>
         </div>
       </div>
     );
@@ -234,7 +242,7 @@ export default function Home() {
   // --- 3. ACTIVE GAME STATE ---
   return (
     <div className="min-h-screen relative overflow-hidden bg-slate-50">
-      
+
       {/* Background Blobs */}
       <div className="fixed inset-0 pointer-events-none z-0">
         <div className="absolute top-[-10%] right-[-5%] w-[500px] h-[500px] rounded-full bg-gradient-to-br from-blue-100 to-purple-100 blur-[80px] opacity-60" />
@@ -289,32 +297,31 @@ export default function Home() {
       {/* --- LOST MODAL (Less than 100%) --- */}
       {showLostModal && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/90 backdrop-blur-md animate-in fade-in duration-300">
-           <div className="w-full max-w-sm mx-4 bg-white rounded-3xl p-8 text-center shadow-2xl scale-100 animate-in zoom-in-95">
-              <div className="w-20 h-20 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-6 text-4xl shadow-inner">
-                👋
-              </div>
-              <h2 className="text-2xl font-black text-slate-900 mb-2">Game Over</h2>
-              <p className="text-slate-500 font-medium mb-6">
-                You scored <span className="text-blue-900 font-bold">{finalScore}%</span>. 
-                You need 100% to spin the wheel.
-              </p>
-              
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 mb-8">
-                <p className="text-lg font-bold text-slate-800">
-                  Thank you for your participation. Happy Holidays!
-                </p>
-              </div>
+          <div className="w-full max-w-sm mx-4 bg-white rounded-3xl p-8 text-center shadow-2xl scale-100 animate-in zoom-in-95">
+            <div className="w-20 h-20 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-6 text-4xl shadow-inner">
+              👋
+            </div>
+            <h2 className="text-2xl font-black text-slate-900 mb-2">Game Over</h2>
+            <p className="text-slate-500 font-medium mb-6">
+              You scored <span className="text-blue-900 font-bold">{finalScore}%</span>.
+              You need 100% to spin the wheel.
+            </p>
 
-              <button 
-                onClick={() => window.location.reload()}
-                className="w-full py-4 bg-slate-900 text-white font-bold uppercase tracking-widest rounded-xl hover:bg-slate-800 transition-colors shadow-lg"
-              >
-                Close
-              </button>
-           </div>
+            <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 mb-8">
+              <p className="text-lg font-bold text-slate-800">
+                Thank you for your participation. Happy Holidays!
+              </p>
+            </div>
+
+            <button
+              onClick={() => window.location.reload()}
+              className="w-full py-4 bg-slate-900 text-white font-bold uppercase tracking-widest rounded-xl hover:bg-slate-800 transition-colors shadow-lg"
+            >
+              Close
+            </button>
+          </div>
         </div>
       )}
-
     </div>
   );
 }
