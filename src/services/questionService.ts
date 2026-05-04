@@ -54,22 +54,4 @@ export const questionService = {
   async delete(id: string): Promise<void> {
     await api.delete(`/questions/${id}`, true);
   },
-
-  subscribe(callback: (questions: Question[]) => void): () => void {
-    let cancelled = false;
-
-    api
-      .get<ApiResponse<Array<Question & { correctIndex?: number }>>>("/questions")
-      .then((res) => {
-        if (!cancelled) callback(res.data.map(stripCorrectIndex));
-      })
-      .catch(() => {
-        // Must still notify subscribers or useQuestions keeps loading forever.
-        if (!cancelled) callback([]);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  },
 };

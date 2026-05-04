@@ -8,11 +8,21 @@ export function useQuestions() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = questionService.subscribe((data) => {
-      setQuestions(data);
-      setLoading(false);
-    });
-    return () => unsubscribe();
+    let cancelled = false;
+    questionService
+      .getAll()
+      .then((data) => {
+        if (!cancelled) setQuestions(data);
+      })
+      .catch(() => {
+        if (!cancelled) setQuestions([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return { questions, loading };

@@ -46,11 +46,14 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    // Initial load must always run; skipping when the tab is hidden strands the UI on
+    // "Loading Challenge..." forever because loadingSettings never clears.
+    void refreshSettings();
+
     const tick = () => {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
       void refreshSettings();
     };
-    tick();
     const poll = setInterval(tick, 120_000);
     document.addEventListener("visibilitychange", tick);
     return () => {
