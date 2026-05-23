@@ -3,7 +3,7 @@
  */
 
 import { api } from "@/lib/apiClient";
-import { adminCampaignApiPath, campaignApiPath } from "@/lib/campaign";
+import { adminCampaignApiPath } from "@/lib/campaign";
 
 export interface GameSettings {
   challengeStartTime: number | string | null;
@@ -21,7 +21,7 @@ interface ApiResponse<T> {
 
 export const settingsService = {
   async get(): Promise<GameSettings> {
-    const res = await api.get<ApiResponse<GameSettings>>(campaignApiPath("/settings"));
+    const res = await api.get<ApiResponse<GameSettings>>(adminCampaignApiPath("/settings"), true);
     return res.data;
   },
 
