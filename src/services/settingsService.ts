@@ -6,9 +6,9 @@ import { api } from "@/lib/apiClient";
 import { adminCampaignApiPath, campaignApiPath } from "@/lib/campaign";
 
 export interface GameSettings {
-  challengeStartTime: string | null;
-  challengeEndTime: string | null;
-  updatedAt: string | null;
+  challengeStartTime: number | string | null;
+  challengeEndTime: number | string | null;
+  updatedAt: number | string | null;
   staggerMode?: string;
   staggerSchedule?: unknown;
   geoEnforcement?: string;
@@ -26,8 +26,8 @@ export const settingsService = {
   },
 
   async update(data: {
-    challengeStartTime?: string | null;
-    challengeEndTime?: string | null;
+    challengeStartTime?: number | null;
+    challengeEndTime?: number | null;
     staggerMode?: string;
     geoEnforcement?: string;
   }): Promise<GameSettings> {

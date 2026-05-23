@@ -6,11 +6,18 @@ import { signOutAdmin } from "@/lib/adminSession";
 import { auth } from "@/lib/firebase";
 import { settingsService } from "@/services/settingsService";
 
-function toDatetimeLocalValue(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const d = new Date(iso);
+function toDatetimeLocalValue(value: number | string | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "";
+  const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "";
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+function toMillisFromLocalInput(local: string): number | null {
+  if (!local) return null;
+  const d = new Date(local);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.getTime();
 }
 
 export default function SettingsPage() {
@@ -43,11 +50,19 @@ export default function SettingsPage() {
   }, [fetchSettings]);
 
   const saveSettings = async () => {
+    const startMs = toMillisFromLocalInput(startTime);
+    const endMs = toMillisFromLocalInput(endTime);
+
+    if (startMs !== null && endMs !== null && endMs <= startMs) {
+      alert("End time must be after start time.");
+      return;
+    }
+
     setIsSaving(true);
     try {
       await settingsService.update({
-        challengeStartTime: startTime ? new Date(startTime).toISOString() : null,
-        challengeEndTime: endTime ? new Date(endTime).toISOString() : null,
+        challengeStartTime: startMs,
+        challengeEndTime: endMs,
       });
       alert("Settings updated successfully!");
     } catch (e: unknown) {
