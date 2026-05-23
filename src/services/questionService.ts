@@ -1,9 +1,9 @@
 /**
  * questionService.ts
- * All public question operations go through the REST API (correctIndex never exposed).
  */
 
 import { api } from "@/lib/apiClient";
+import { adminCampaignApiPath, campaignApiPath } from "@/lib/campaign";
 import type { AdminQuestion, Question } from "@/types";
 
 interface ApiResponse<T> {
@@ -19,20 +19,23 @@ function stripCorrectIndex(q: Question & { correctIndex?: number }): Question {
 export const questionService = {
   async getAll(): Promise<Question[]> {
     const res = await api.get<ApiResponse<Array<Question & { correctIndex?: number }>>>(
-      "/questions"
+      campaignApiPath("/questions")
     );
     return res.data.map(stripCorrectIndex);
   },
 
   async getById(id: string): Promise<Question> {
     const res = await api.get<ApiResponse<Question & { correctIndex?: number }>>(
-      `/questions/${id}`
+      campaignApiPath(`/questions/${id}`)
     );
     return stripCorrectIndex(res.data);
   },
 
   async getAllAdminFull(): Promise<AdminQuestion[]> {
-    const res = await api.get<ApiResponse<AdminQuestion[]>>("/questions/admin/full", true);
+    const res = await api.get<ApiResponse<AdminQuestion[]>>(
+      adminCampaignApiPath("/questions/admin/full"),
+      true
+    );
     return res.data;
   },
 
@@ -42,16 +45,24 @@ export const questionService = {
     correctIndex: number;
     order?: number;
   }): Promise<AdminQuestion> {
-    const res = await api.post<ApiResponse<AdminQuestion>>("/questions", data, true);
+    const res = await api.post<ApiResponse<AdminQuestion>>(
+      adminCampaignApiPath("/questions"),
+      data,
+      true
+    );
     return res.data;
   },
 
   async update(id: string, data: Partial<AdminQuestion>): Promise<AdminQuestion> {
-    const res = await api.put<ApiResponse<AdminQuestion>>(`/questions/${id}`, data, true);
+    const res = await api.put<ApiResponse<AdminQuestion>>(
+      adminCampaignApiPath(`/questions/${id}`),
+      data,
+      true
+    );
     return res.data;
   },
 
   async delete(id: string): Promise<void> {
-    await api.delete(`/questions/${id}`, true);
+    await api.delete(adminCampaignApiPath(`/questions/${id}`), true);
   },
 };

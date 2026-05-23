@@ -1,4 +1,5 @@
 import { api } from "@/lib/apiClient";
+import { adminCampaignApiPath } from "@/lib/campaign";
 
 export interface AdminRegistrationRow {
   id: string;
@@ -8,6 +9,8 @@ export interface AdminRegistrationRow {
   userAgent: string;
   registeredAt?: string;
   status: "completed" | "incomplete";
+  geoStatus?: string;
+  locationId?: string;
 }
 
 export async function fetchRegistrationsAdminPage(
@@ -21,5 +24,5 @@ export async function fetchRegistrationsAdminPage(
 }> {
   const params = new URLSearchParams({ limit: String(limit) });
   if (cursor) params.set("cursor", cursor);
-  return api.get(`/registrations?${params}`, true);
+  return api.get(`${adminCampaignApiPath("/registrations")}?${params}`, true);
 }

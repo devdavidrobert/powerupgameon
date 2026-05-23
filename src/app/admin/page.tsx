@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { signOutAdmin } from "@/lib/adminSession";
+import { CampaignSelector } from "@/components/admin/CampaignSelector";
 
 export default function AdminPage() {
   const router = useRouter();
@@ -32,13 +33,16 @@ export default function AdminPage() {
             </h1>
           </div>
 
-          <button
+          <div className="flex items-center gap-4">
+            <CampaignSelector />
+            <button
             type="button"
             onClick={() => signOutAdmin()}
             className="text-xs font-bold text-red-600 hover:text-red-700 uppercase tracking-wider"
           >
             Logout
           </button>
+          </div>
         </div>
       </header>
 
@@ -186,6 +190,26 @@ export default function AdminPage() {
             <div className="mt-6 flex items-center text-xs font-bold text-green-700 uppercase tracking-wider opacity-0 group-hover:opacity-100 transition-opacity transform translate-y-2 group-hover:translate-y-0">
               View Records →
             </div>
+          </a>
+
+          <a
+            href="/admin/locations"
+            className="group bg-white p-6 border border-slate-200 shadow-sm hover:shadow-lg hover:border-indigo-600 transition-all duration-300"
+          >
+            <h3 className="text-lg font-bold text-slate-900 uppercase tracking-wide mb-2 group-hover:text-indigo-700">
+              Locations
+            </h3>
+            <p className="text-xs text-slate-500">Configure GPS geofence zones per campaign.</p>
+          </a>
+
+          <a
+            href="/admin/inventory"
+            className="group bg-white p-6 border border-slate-200 shadow-sm hover:shadow-lg hover:border-orange-600 transition-all duration-300"
+          >
+            <h3 className="text-lg font-bold text-slate-900 uppercase tracking-wide mb-2 group-hover:text-orange-700">
+              Inventory
+            </h3>
+            <p className="text-xs text-slate-500">Per-location prize stock and stagger visibility.</p>
           </a>
         </div>
       </main>

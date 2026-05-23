@@ -1,13 +1,8 @@
-/**
- * registrationService.ts
- * Player registration through the REST API.
- * Keeps the same useRegistration() hook interface.
- */
-
 "use client";
 
 import { useState } from "react";
 import { api, ApiError } from "@/lib/apiClient";
+import { campaignApiPath, requestGeolocation } from "@/lib/campaign";
 import { getSessionId } from "@/lib/session";
 import { generateUUID } from "@/lib/utils";
 
@@ -33,10 +28,14 @@ export function useRegistration() {
     }
 
     try {
-      await api.post<RegisterResponse>("/registrations", {
+      const { lat, lng } = await requestGeolocation();
+
+      await api.post<RegisterResponse>(campaignApiPath("/registrations"), {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         sessionId,
+        lat,
+        lng,
       });
 
       return true;
@@ -46,12 +45,15 @@ export function useRegistration() {
           err.code === "SESSION_COOLDOWN" ||
           err.code === "NAME_TAKEN" ||
           err.code === "CHALLENGE_NOT_STARTED" ||
-          err.code === "CHALLENGE_ENDED"
+          err.code === "CHALLENGE_ENDED" ||
+          err.code === "GEO_OUTSIDE_ZONE"
         ) {
           alert(err.message);
         } else {
           alert("Registration failed. Please check your internet connection.");
         }
+      } else if (err instanceof GeolocationPositionError || (err as Error).message?.includes("Geolocation")) {
+        alert("Location access is required to participate in this campaign. Please enable GPS and try again.");
       } else {
         alert("Registration failed. Please try again.");
       }

@@ -1,0 +1,58 @@
+const PUBLIC_STORAGE_KEY = "steam_campaign_slug";
+const ADMIN_STORAGE_KEY = "admin_campaign_slug";
+
+export function getCampaignSlug(): string {
+  if (typeof window !== "undefined") {
+    const stored = sessionStorage.getItem(PUBLIC_STORAGE_KEY);
+    if (stored) return stored;
+  }
+  return process.env.NEXT_PUBLIC_CAMPAIGN_SLUG || "default";
+}
+
+export function setCampaignSlug(slug: string): void {
+  if (typeof window !== "undefined") {
+    sessionStorage.setItem(PUBLIC_STORAGE_KEY, slug);
+  }
+}
+
+export function getAdminCampaignSlug(): string {
+  if (typeof window !== "undefined") {
+    const stored = localStorage.getItem(ADMIN_STORAGE_KEY);
+    if (stored) return stored;
+  }
+  return process.env.NEXT_PUBLIC_CAMPAIGN_SLUG || "default";
+}
+
+export function setAdminCampaignSlug(slug: string): void {
+  if (typeof window !== "undefined") {
+    localStorage.setItem(ADMIN_STORAGE_KEY, slug);
+  }
+}
+
+export function campaignApiPath(segment: string): string {
+  const normalized = segment.startsWith("/") ? segment : `/${segment}`;
+  return `/campaigns/${getCampaignSlug()}${normalized}`;
+}
+
+export function adminCampaignApiPath(segment: string): string {
+  const normalized = segment.startsWith("/") ? segment : `/${segment}`;
+  return `/campaigns/${getAdminCampaignSlug()}${normalized}`;
+}
+
+export function requestGeolocation(): Promise<{ lat: number; lng: number }> {
+  return new Promise((resolve, reject) => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      reject(new Error("Geolocation is not supported on this device."));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) =>
+        resolve({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        }),
+      (err) => reject(err),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 }
+    );
+  });
+}
