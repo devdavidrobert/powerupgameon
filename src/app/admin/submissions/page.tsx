@@ -9,7 +9,6 @@ import { signOutAdmin } from "@/lib/adminSession";
 import { submissionService, type Submission } from "@/services/submissionService";
 import { prizeService } from "@/services/prizeService";
 import { raffleService, type RaffleWinner } from "@/services/raffleService";
-import { api } from "@/lib/apiClient";
 
 export default function SubmissionsPage() {
   const router = useRouter();
@@ -124,16 +123,16 @@ export default function SubmissionsPage() {
   const handleDelete = async (submissionId: string, fullName: string) => {
     if (
       !confirm(
-        `Are you sure you want to completely wipe records for "${fullName}"?\n\nThis will delete:\n1. This submission\n2. Their registration\n3. ALL other records linked to their IP address`
+        `Are you sure you want to delete records for "${fullName}"?\n\nThis will delete:\n1. Their submission\n2. Their session record\n3. Their registration\n4. Their name lock (they can play again)`
       )
     ) {
       return;
     }
     setIsDeleting(submissionId);
     try {
-      await api.delete(`/submissions/${encodeURIComponent(submissionId)}`, true);
+      await submissionService.delete(submissionId);
       await loadAllSubmissions();
-      alert("Record and all related data wiped successfully.");
+      alert("Submission, session, registration, and name lock deleted successfully.");
     } catch (err: unknown) {
       console.error("Delete failed:", err);
       const msg = err instanceof Error ? err.message : "Unknown error";

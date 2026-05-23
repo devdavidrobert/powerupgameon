@@ -4,8 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import { auth } from "@/lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { signOutAdmin } from "@/lib/adminSession";
-import { api } from "@/lib/apiClient";
 import {
+  deleteRegistration,
   fetchRegistrationsAdminPage,
   type AdminRegistrationRow,
 } from "@/services/adminRegistrationsApi";
@@ -52,7 +52,7 @@ export default function RegistrationsPage() {
 
     setDeletingId(reg.id);
     try {
-      await api.delete(`/registrations/${encodeURIComponent(reg.id)}`, true);
+      await deleteRegistration(reg.id);
       setRegistrations((prev) => prev.filter((r) => r.id !== reg.id));
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Unknown error";

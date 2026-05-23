@@ -13,6 +13,10 @@ export interface AdminRegistrationRow {
   locationId?: string;
 }
 
+export async function deleteRegistration(id: string): Promise<void> {
+  await api.delete(adminCampaignApiPath(`/registrations/${encodeURIComponent(id)}`), true);
+}
+
 export async function fetchRegistrationsAdminPage(
   limit: number,
   cursor?: string | null

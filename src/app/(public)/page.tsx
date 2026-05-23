@@ -10,7 +10,7 @@ import { useQuestions } from "@/hooks/useQuestions";
 import { useRegistration } from "@/services/registrationService";
 import { submissionService } from "@/services/submissionService";
 import { ApiError } from "@/lib/apiClient";
-import { getSessionId } from "@/lib/session";
+import { getSessionId, clearSession } from "@/lib/session";
 import { settingsService } from "@/services/settingsService";
 
 export default function Home() {
@@ -101,17 +101,12 @@ export default function Home() {
       return;
     }
 
-    const fullName = `${firstName.trim()} ${lastName.trim()}`;
-
     setIsSubmitting(true);
     try {
-      const sub = await submissionService.create({
-        fullName: fullName.toUpperCase(),
-        normalizedName: fullName.trim().toLowerCase().replace(/\s+/g, " "),
-        answers,
-      });
+      const sub = await submissionService.create({ answers });
 
       setFinalScore(sub.percentage);
+      clearSession();
 
       if (sub.percentage < 100) {
         setShowLostModal(true);
@@ -124,7 +119,7 @@ export default function Home() {
         sessionStorage.setItem(
           "steam_spin_display",
           JSON.stringify({
-            name: fullName,
+            name: sub.fullName,
             score: sub.score,
             total: sub.total,
           })

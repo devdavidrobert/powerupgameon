@@ -36,17 +36,11 @@ export interface SpinResponseData {
 }
 
 export const submissionService = {
-  async create(data: {
-    fullName: string;
-    normalizedName: string;
-    answers: number[];
-  }): Promise<Submission> {
+  async create(data: { answers: number[] }): Promise<Submission> {
     const sessionId = getSessionId();
     if (!sessionId) throw new Error("Session expired. Please restart.");
 
     const res = await api.post<ApiResponse<Submission>>(campaignApiPath("/submissions"), {
-      fullName: data.fullName,
-      normalizedName: data.normalizedName,
       answers: data.answers,
       sessionId,
     });
@@ -77,6 +71,10 @@ export const submissionService = {
       nextCursor: string | null;
       hasMore: boolean;
     }>(`${adminCampaignApiPath("/submissions")}?${params}`, true);
+  },
+
+  async delete(id: string): Promise<void> {
+    await api.delete(adminCampaignApiPath(`/submissions/${encodeURIComponent(id)}`), true);
   },
 
   async updatePrize(_sessionId: string, _prize: string): Promise<void> {
