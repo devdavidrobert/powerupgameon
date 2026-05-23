@@ -53,6 +53,34 @@ export default function AdminPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <a
+            href="/admin/campaigns"
+            className="group bg-white p-6 border border-slate-200 shadow-sm hover:shadow-lg hover:border-blue-900 transition-all duration-300"
+          >
+            <div className="w-12 h-12 bg-blue-50 rounded-full flex items-center justify-center mb-6 group-hover:bg-blue-900 transition-colors">
+              <svg
+                className="w-6 h-6 text-blue-900 group-hover:text-white transition-colors"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+                />
+              </svg>
+            </div>
+            <h3 className="text-lg font-bold text-slate-900 uppercase tracking-wide mb-2 group-hover:text-blue-900">
+              Campaigns
+            </h3>
+            <p className="text-xs text-slate-500">Create and activate multi-event game campaigns.</p>
+            <div className="mt-6 flex items-center text-xs font-bold text-blue-900 uppercase tracking-wider opacity-0 group-hover:opacity-100 transition-opacity transform translate-y-2 group-hover:translate-y-0">
+              Manage →
+            </div>
+          </a>
+
+          <a
             href="/admin/settings"
             className="group bg-white p-6 border border-slate-200 shadow-sm hover:shadow-lg hover:border-slate-800 transition-all duration-300"
           >

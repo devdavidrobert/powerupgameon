@@ -30,4 +30,25 @@ export const campaignService = {
     const res = await api.get<ApiResponse<Campaign>>(`/campaigns/${slug}`, true);
     return res.data;
   },
+
+  async create(data: {
+    slug: string;
+    name: string;
+    status?: "draft" | "active" | "archived";
+  }): Promise<Campaign> {
+    const res = await api.post<ApiResponse<Campaign>>("/campaigns", data, true);
+    return res.data;
+  },
+
+  async update(
+    slug: string,
+    data: Partial<Pick<Campaign, "name" | "status">>
+  ): Promise<Campaign> {
+    const res = await api.put<ApiResponse<Campaign>>(`/campaigns/${encodeURIComponent(slug)}`, data, true);
+    return res.data;
+  },
+
+  async archive(slug: string): Promise<void> {
+    await api.delete(`/campaigns/${encodeURIComponent(slug)}`, true);
+  },
 };

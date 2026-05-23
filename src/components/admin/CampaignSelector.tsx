@@ -37,6 +37,13 @@ export function CampaignSelector() {
           ))
         )}
       </select>
+      <a
+        href="/admin/campaigns"
+        className="normal-case font-bold text-blue-900 hover:underline"
+        title="Create or manage campaigns"
+      >
+        + New
+      </a>
     </label>
   );
 }
