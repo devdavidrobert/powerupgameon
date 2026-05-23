@@ -39,7 +39,7 @@ export default function LocationsAdminPage() {
           <h1 className="text-2xl font-black uppercase tracking-tight">Geo Locations</h1>
           <CampaignSelector />
         </div>
-        <Link href="/admin" className="text-sm text-blue-900 font-bold">
+        <Link href="/admin/campaign" className="text-sm text-blue-900 font-bold">
           ← Back to dashboard
         </Link>
 

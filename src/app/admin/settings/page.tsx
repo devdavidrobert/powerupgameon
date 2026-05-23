@@ -108,7 +108,7 @@ export default function SettingsPage() {
             <h1 className="text-sm font-bold text-slate-500 uppercase tracking-widest">System Settings</h1>
           </div>
           <div className="flex gap-4">
-            <a href="/admin" className="text-xs font-bold text-slate-500 hover:text-blue-900 uppercase">
+            <a href="/admin/campaign" className="text-xs font-bold text-slate-500 hover:text-blue-900 uppercase">
               ← Dashboard
             </a>
             <button type="button" onClick={() => signOutAdmin()} className="text-xs font-bold text-red-600 uppercase">

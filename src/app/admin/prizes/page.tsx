@@ -87,7 +87,7 @@ export default function PrizesPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         Access Denied —{" "}
-        <a href="/admin" className="underline">
+        <a href="/admin/campaign" className="underline">
           Login
         </a>
       </div>
@@ -107,7 +107,7 @@ export default function PrizesPage() {
             <h1 className="text-sm font-bold text-slate-500 uppercase tracking-widest">Prizes & Wheel</h1>
           </div>
           <div className="flex gap-4">
-            <a href="/admin" className="text-xs font-bold text-slate-500 hover:text-blue-900 uppercase">
+            <a href="/admin/campaign" className="text-xs font-bold text-slate-500 hover:text-blue-900 uppercase">
               ← Dashboard
             </a>
             <button type="button" onClick={() => signOutAdmin()} className="text-xs font-bold text-red-600 uppercase">

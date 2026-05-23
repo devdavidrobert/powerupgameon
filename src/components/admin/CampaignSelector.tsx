@@ -1,19 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { campaignService, type Campaign } from "@/services/campaignService";
 import { getAdminCampaignSlug, setAdminCampaignSlug } from "@/lib/campaign";
 
 export function CampaignSelector() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
-  const [slug, setSlug] = useState(getAdminCampaignSlug());
+  const [slug, setSlug] = useState<string>("");
 
   useEffect(() => {
+    setSlug(getAdminCampaignSlug() ?? "");
     campaignService
       .list()
       .then(setCampaigns)
       .catch(console.error);
   }, []);
+
+  if (!slug) return null;
 
   return (
     <label className="flex items-center gap-2 text-xs font-bold text-slate-600 uppercase tracking-wider">
@@ -37,13 +41,13 @@ export function CampaignSelector() {
           ))
         )}
       </select>
-      <a
-        href="/admin/campaigns"
+      <Link
+        href="/admin?create=1"
         className="normal-case font-bold text-blue-900 hover:underline"
-        title="Create or manage campaigns"
+        title="Create a new campaign"
       >
         + New
-      </a>
+      </Link>
     </label>
   );
 }

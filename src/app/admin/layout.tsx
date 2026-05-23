@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { assertAdminAccess } from "@/lib/adminAuth";
 import { verifyAdminSessionCookie } from "@/lib/firebaseAdmin";
+import { AdminClientGuard } from "@/components/admin/AdminClientGuard";
 
 const COOKIE = "steam_admin_session";
 
@@ -19,5 +20,5 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     redirect("/login?from=/admin");
   }
 
-  return <>{children}</>;
+  return <AdminClientGuard>{children}</AdminClientGuard>;
 }

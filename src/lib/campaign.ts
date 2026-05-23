@@ -15,12 +15,15 @@ export function setCampaignSlug(slug: string): void {
   }
 }
 
-export function getAdminCampaignSlug(): string {
+export function getAdminCampaignSlug(): string | null {
   if (typeof window !== "undefined") {
-    const stored = localStorage.getItem(ADMIN_STORAGE_KEY);
-    if (stored) return stored;
+    return localStorage.getItem(ADMIN_STORAGE_KEY);
   }
-  return process.env.NEXT_PUBLIC_CAMPAIGN_SLUG || "default";
+  return null;
+}
+
+export function hasAdminCampaignSelected(): boolean {
+  return Boolean(getAdminCampaignSlug());
 }
 
 export function setAdminCampaignSlug(slug: string): void {
@@ -35,8 +38,12 @@ export function campaignApiPath(segment: string): string {
 }
 
 export function adminCampaignApiPath(segment: string): string {
+  const slug = getAdminCampaignSlug();
+  if (!slug) {
+    throw new Error("No campaign selected. Choose a campaign from the admin home screen.");
+  }
   const normalized = segment.startsWith("/") ? segment : `/${segment}`;
-  return `/campaigns/${getAdminCampaignSlug()}${normalized}`;
+  return `/campaigns/${slug}${normalized}`;
 }
 
 export function requestGeolocation(): Promise<{ lat: number; lng: number }> {

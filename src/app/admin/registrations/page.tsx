@@ -74,7 +74,7 @@ export default function RegistrationsPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 flex-col gap-4">
         <p className="text-slate-500 font-bold uppercase tracking-widest">Access Denied</p>
-        <a href="/admin" className="text-blue-900 underline font-bold">
+        <a href="/admin/campaign" className="text-blue-900 underline font-bold">
           Return to Login
         </a>
       </div>
@@ -95,7 +95,7 @@ export default function RegistrationsPage() {
             <h1 className="text-sm font-bold text-slate-500 uppercase tracking-widest">Registration Manager</h1>
           </div>
           <div className="flex items-center gap-4">
-            <a href="/admin" className="text-xs font-bold text-slate-500 hover:text-blue-900 uppercase tracking-wider">
+            <a href="/admin/campaign" className="text-xs font-bold text-slate-500 hover:text-blue-900 uppercase tracking-wider">
               ← Dashboard
             </a>
             <button

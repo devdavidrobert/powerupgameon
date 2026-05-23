@@ -197,7 +197,7 @@ export default function SubmissionsPage() {
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
         <div className="text-center">
             <h1 className="text-lg font-bold text-slate-900 uppercase tracking-widest mb-4">Access Denied</h1>
-             <a href="/admin" className="text-blue-900 underline hover:text-blue-700">Return to Login</a>
+             <a href="/admin/campaign" className="text-blue-900 underline hover:text-blue-700">Return to dashboard</a>
         </div>
       </div>
     );
@@ -287,7 +287,7 @@ export default function SubmissionsPage() {
           
           <div className="flex items-center gap-4">
              <a
-              href="/admin"
+              href="/admin/campaign"
               className="text-xs font-bold text-slate-500 hover:text-blue-900 uppercase tracking-wider transition-colors"
             >
               ← Back to Dashboard

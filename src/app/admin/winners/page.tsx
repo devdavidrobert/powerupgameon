@@ -147,7 +147,7 @@ export default function WinnersPage() {
           <h1 className="text-lg font-bold text-slate-900 uppercase tracking-widest mb-4">
             Access Denied
           </h1>
-          <a href="/admin" className="text-blue-900 underline hover:text-blue-700">
+          <a href="/admin/campaign" className="text-blue-900 underline hover:text-blue-700">
             Return to Login
           </a>
         </div>
@@ -177,7 +177,7 @@ export default function WinnersPage() {
               onClick={() =>
                 selectedRaffle
                   ? setSelectedRaffle(null)
-                  : (window.location.href = "/admin")
+                  : (window.location.href = "/admin/campaign")
               }
               className="text-xs font-bold text-slate-500 hover:text-blue-900 uppercase tracking-wider transition-colors"
             >
