@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useChallengeApiError } from "@/features/challenge/presentation/ChallengeGate";
 import { api, ApiError } from "@/lib/apiClient";
 import { campaignApiPath, requestGeolocation } from "@/lib/campaign";
 import { getSessionId } from "@/lib/session";
@@ -14,6 +15,7 @@ interface RegisterResponse {
 
 export function useRegistration() {
   const [isLoading, setIsLoading] = useState(false);
+  const reportChallengeApiError = useChallengeApiError();
 
   const registerAndStart = async (firstName: string, lastName: string): Promise<boolean> => {
     if (!firstName.trim() || !lastName.trim()) return false;
@@ -40,12 +42,13 @@ export function useRegistration() {
 
       return true;
     } catch (err) {
+      if (reportChallengeApiError(err)) {
+        return false;
+      }
       if (err instanceof ApiError) {
         if (
           err.code === "SESSION_COOLDOWN" ||
           err.code === "NAME_TAKEN" ||
-          err.code === "CHALLENGE_NOT_STARTED" ||
-          err.code === "CHALLENGE_ENDED" ||
           err.code === "GEO_OUTSIDE_ZONE"
         ) {
           alert(err.message);

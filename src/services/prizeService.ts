@@ -45,14 +45,19 @@ export const prizeService = {
     await api.delete(adminCampaignApiPath(`/prizes/${id}`), true);
   },
 
-  subscribe(callback: (prizes: Prize[]) => void): () => void {
+  subscribe(
+    callback: (prizes: Prize[]) => void,
+    onError?: (error: unknown) => void
+  ): () => void {
     let cancelled = false;
 
     this.getAll()
       .then((prizes) => {
         if (!cancelled) callback(prizes.sort((a, b) => a.order - b.order));
       })
-      .catch(console.error);
+      .catch((err) => {
+        if (!cancelled) onError?.(err);
+      });
 
     return () => {
       cancelled = true;

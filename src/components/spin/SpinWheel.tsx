@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import { useChallengeApiError } from "@/features/challenge/presentation/ChallengeGate";
 import { prizeService } from "@/services/prizeService";
 import { submissionService } from "@/services/submissionService";
 import ConfettiEffect from "@/components/shared/ConfettiEffect";
@@ -14,6 +15,7 @@ const SPIN_TOKEN_KEY = "steam_spin_token";
 const SPIN_DISPLAY_KEY = "steam_spin_display";
 
 export default function SpinWheel() {
+  const reportChallengeApiError = useChallengeApiError();
   const [name, setName] = useState("Challenger");
   const [score, setScore] = useState(0);
   const [total, setTotal] = useState(10);
@@ -43,13 +45,19 @@ export default function SpinWheel() {
   const [wonPrizeObj, setWonPrizeObj] = useState<Prize | null>(null);
 
   useEffect(() => {
-    const unsub = prizeService.subscribe((data) => {
-      const sorted = data.sort((a, b) => a.order - b.order);
-      setPrizes(sorted);
-      setLoading(false);
-    });
+    const unsub = prizeService.subscribe(
+      (data) => {
+        const sorted = data.sort((a, b) => a.order - b.order);
+        setPrizes(sorted);
+        setLoading(false);
+      },
+      (err) => {
+        reportChallengeApiError(err);
+        setLoading(false);
+      }
+    );
     return unsub;
-  }, []);
+  }, [reportChallengeApiError]);
 
   const spin = async () => {
     const spinToken =
@@ -102,8 +110,10 @@ export default function SpinWheel() {
         sessionStorage.removeItem(SPIN_DISPLAY_KEY);
         setIsSpinning(false);
       }, duration + 500);
-    } catch {
-      setError("Spin failed. Please check your connection and try again.");
+    } catch (err) {
+      if (!reportChallengeApiError(err)) {
+        setError("Spin failed. Please check your connection and try again.");
+      }
       setIsSpinning(false);
     }
   };

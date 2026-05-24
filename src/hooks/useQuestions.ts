@@ -1,11 +1,13 @@
 // src/hooks/useQuestions.ts
 import { useState, useEffect } from "react";
+import { useChallengeApiError } from "@/features/challenge/presentation/ChallengeGate";
 import { questionService } from "@/services/questionService";
 import type { Question } from "@/types";
 
 export function useQuestions(campaignSlug?: string) {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
+  const reportChallengeApiError = useChallengeApiError();
 
   useEffect(() => {
     let cancelled = false;
@@ -21,7 +23,8 @@ export function useQuestions(campaignSlug?: string) {
       .then((data) => {
         if (!cancelled) setQuestions(data);
       })
-      .catch(() => {
+      .catch((err) => {
+        reportChallengeApiError(err);
         if (!cancelled) setQuestions([]);
       })
       .finally(() => {
@@ -35,7 +38,7 @@ export function useQuestions(campaignSlug?: string) {
       cancelled = true;
       clearTimeout(safetyTimer);
     };
-  }, [campaignSlug]);
+  }, [campaignSlug, reportChallengeApiError]);
 
   return { questions, loading };
 }

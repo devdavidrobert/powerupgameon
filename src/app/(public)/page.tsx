@@ -6,11 +6,10 @@ import Image from "next/image";
 import IdentityForm from "@/components/home/IdentityForm";
 import QuizBoard from "@/components/home/QuizBoard";
 import StepperHeader from "@/components/home/StepperHeader";
-import ChallengeGate from "@/features/challenge/presentation/ChallengeGate";
+import ChallengeGate, { useChallengeApiError } from "@/features/challenge/presentation/ChallengeGate";
 import { useQuestions } from "@/hooks/useQuestions";
 import { useRegistration } from "@/services/registrationService";
 import { submissionService } from "@/services/submissionService";
-import { ApiError } from "@/lib/apiClient";
 import { getSessionId, clearSession } from "@/lib/session";
 
 type HomeProps = {
@@ -27,6 +26,7 @@ export default function Home({ campaignSlug }: HomeProps = {}) {
 
 function ChallengePlay({ campaignSlug }: HomeProps) {
   const router = useRouter();
+  const reportChallengeApiError = useChallengeApiError();
   const { questions, loading: loadingQuestions } = useQuestions(campaignSlug);
   const [stage, setStage] = useState<"name" | "quiz">("name");
   const [firstName, setFirstName] = useState("");
@@ -89,11 +89,10 @@ function ChallengePlay({ campaignSlug }: HomeProps) {
         router.push("/spin");
       }
     } catch (err) {
-      if (err instanceof ApiError && (err.code === "CHALLENGE_NOT_STARTED" || err.code === "CHALLENGE_ENDED")) {
-        alert(err.message);
-      } else {
-        alert("Submission failed. Please check your connection.");
+      if (reportChallengeApiError(err)) {
+        return;
       }
+      alert("Submission failed. Please check your connection.");
     } finally {
       setIsSubmitting(false);
     }

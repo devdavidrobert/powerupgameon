@@ -15,3 +15,11 @@ export function resolveChallengeWindowStatus(
   if (startTime && now < startTime) return "not_started";
   return "open";
 }
+
+export function statusFromApiErrorCode(
+  code: string | undefined
+): Extract<ChallengeWindowStatus, "not_started" | "ended"> | null {
+  if (code === "CHALLENGE_NOT_STARTED") return "not_started";
+  if (code === "CHALLENGE_ENDED") return "ended";
+  return null;
+}

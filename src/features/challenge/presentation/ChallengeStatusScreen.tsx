@@ -85,7 +85,7 @@ export default function ChallengeStatusScreen({
     );
   }
 
-  if (status === "not_started" && startTime) {
+  if (status === "not_started") {
     return (
       <div className="min-h-screen relative overflow-hidden bg-slate-50 flex items-center justify-center p-4">
         {background}
@@ -103,17 +103,19 @@ export default function ChallengeStatusScreen({
           <p className="text-slate-500 font-bold uppercase tracking-widest text-xs mb-8">
             The challenge will be starting soon.
           </p>
-          <div className="bg-slate-900 text-white rounded-xl p-6 mb-8 shadow-lg shadow-blue-900/20">
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">
-              Be Ready At:
-            </p>
-            <p className="text-xl md:text-2xl font-bold text-yellow-400">
-              {startTime.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}
-            </p>
-            <p className="text-3xl md:text-4xl font-black mt-2">
-              {startTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-            </p>
-          </div>
+          {startTime ? (
+            <div className="bg-slate-900 text-white rounded-xl p-6 mb-8 shadow-lg shadow-blue-900/20">
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">
+                Be Ready At:
+              </p>
+              <p className="text-xl md:text-2xl font-bold text-yellow-400">
+                {startTime.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}
+              </p>
+              <p className="text-3xl md:text-4xl font-black mt-2">
+                {startTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              </p>
+            </div>
+          ) : null}
           <div className="flex items-center justify-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-wider">
             <span className="w-2 h-2 bg-blue-500 rounded-full animate-pulse" />
             System Standby
