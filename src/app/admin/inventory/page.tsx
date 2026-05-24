@@ -29,9 +29,13 @@ export default function InventoryAdminPage() {
     ]);
     setRows(inv);
     setLocations(locs);
-    setPrizes(prizeList.map((p) => ({ id: p.id, name: p.name })));
-    setLocationId((prev) => prev || locs[0]?.id || "");
-    setPrizeId((prev) => prev || prizeList[0]?.id || "");
+    setPrizes(
+      prizeList
+        .filter((p) => Boolean(p.id))
+        .map((p) => ({ id: p.id, name: p.name }))
+    );
+    setLocationId((prev) => prev || locs.find((l) => l.id)?.id || "");
+    setPrizeId((prev) => prev || prizeList.find((p) => p.id)?.id || "");
   }, []);
 
   useEffect(() => {
@@ -51,7 +55,11 @@ export default function InventoryAdminPage() {
       await inventoryService.upsert({ locationId, prizeId, totalQuantity });
       await refresh();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to save inventory slot.");
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Failed to save inventory slot.");
+      }
     } finally {
       setSaving(false);
     }
