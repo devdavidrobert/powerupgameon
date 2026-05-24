@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { signOutAdmin } from "@/lib/adminSession";
 import { auth } from "@/lib/firebase";
+import { ApiError } from "@/lib/apiClient";
 import { prizeService } from "@/services/prizeService";
 import type { Prize } from "@/types/prize";
 
@@ -76,8 +77,16 @@ export default function PrizesPage() {
 
   const deletePrize = async (id: string) => {
     if (!confirm("Delete this prize permanently?")) return;
-    await prizeService.delete(id);
-    await loadPrizes();
+    try {
+      await prizeService.delete(id);
+      await loadPrizes();
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "NO_CONSOLATION_PRIZES") {
+        alert(err.message);
+        return;
+      }
+      alert("Failed to delete prize.");
+    }
   };
 
   if (loading) {

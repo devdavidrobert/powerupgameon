@@ -39,6 +39,22 @@ export default function ChallengeStatusScreen({
     );
   }
 
+  if (status === "campaign_not_active") {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
+        <div className="w-full max-w-lg bg-white border border-slate-200 shadow-xl rounded-2xl p-10 text-center">
+          <h1 className="text-2xl font-black text-slate-900 uppercase tracking-tight mb-2">
+            Campaign Not Available
+          </h1>
+          <p className="text-slate-500 text-sm mb-6">
+            This campaign is not currently active. Please check the event link or ask the team for
+            the latest challenge.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   if (status === "error") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">

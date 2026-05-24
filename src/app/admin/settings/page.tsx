@@ -4,7 +4,12 @@ import { useState, useEffect, useCallback } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { signOutAdmin } from "@/lib/adminSession";
 import { auth } from "@/lib/firebase";
-import { settingsService } from "@/services/settingsService";
+import {
+  settingsService,
+  type GeoEnforcement,
+  type StaggerMode,
+  type StaggerStep,
+} from "@/services/settingsService";
 
 function toDatetimeLocalValue(value: number | string | null | undefined): string {
   if (value === null || value === undefined || value === "") return "";
@@ -26,6 +31,9 @@ export default function SettingsPage() {
 
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
+  const [geoEnforcement, setGeoEnforcement] = useState<GeoEnforcement>("reject");
+  const [staggerMode, setStaggerMode] = useState<StaggerMode>("linear");
+  const [staggerRows, setStaggerRows] = useState<Array<{ releaseAt: string; releasePercent: string }>>([]);
   const [isSaving, setIsSaving] = useState(false);
 
   const fetchSettings = useCallback(async () => {
@@ -33,6 +41,14 @@ export default function SettingsPage() {
       const data = await settingsService.get();
       setStartTime(toDatetimeLocalValue(data.challengeStartTime));
       setEndTime(toDatetimeLocalValue(data.challengeEndTime));
+      setGeoEnforcement(data.geoEnforcement ?? "reject");
+      setStaggerMode(data.staggerMode ?? "linear");
+      setStaggerRows(
+        (data.staggerSchedule ?? []).map((step) => ({
+          releaseAt: toDatetimeLocalValue(step.releaseAt),
+          releasePercent: String(Math.round(step.releasePercent * 100)),
+        }))
+      );
     } catch (e) {
       console.error("Error fetching settings:", e);
     } finally {
@@ -58,11 +74,41 @@ export default function SettingsPage() {
       return;
     }
 
+    let staggerSchedule: StaggerStep[] | null = null;
+    if (staggerMode === "stepped") {
+      if (staggerRows.length === 0) {
+        alert("Add at least one stagger schedule step.");
+        return;
+      }
+
+      const parsed = staggerRows.map((row) => ({
+        releaseAt: toMillisFromLocalInput(row.releaseAt),
+        releasePercent: Number(row.releasePercent) / 100,
+      }));
+      if (parsed.some((row) => row.releaseAt === null || Number.isNaN(row.releasePercent))) {
+        alert("Every stagger step needs a release time and percentage.");
+        return;
+      }
+      if (parsed.some((row) => row.releasePercent < 0 || row.releasePercent > 1)) {
+        alert("Stagger release percentages must be between 0 and 100.");
+        return;
+      }
+      staggerSchedule = parsed
+        .map((row) => ({
+          releaseAt: row.releaseAt as number,
+          releasePercent: row.releasePercent,
+        }))
+        .sort((a, b) => a.releaseAt - b.releaseAt);
+    }
+
     setIsSaving(true);
     try {
       await settingsService.update({
         challengeStartTime: startMs,
         challengeEndTime: endMs,
+        geoEnforcement,
+        staggerMode,
+        staggerSchedule,
       });
       alert("Settings updated successfully!");
     } catch (e: unknown) {
@@ -71,6 +117,22 @@ export default function SettingsPage() {
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const addStaggerRow = () => {
+    setStaggerRows((prev) => [...prev, { releaseAt: "", releasePercent: "100" }]);
+  };
+
+  const updateStaggerRow = (
+    index: number,
+    key: "releaseAt" | "releasePercent",
+    value: string
+  ) => {
+    setStaggerRows((prev) => prev.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
+  };
+
+  const removeStaggerRow = (index: number) => {
+    setStaggerRows((prev) => prev.filter((_, i) => i !== index));
   };
 
   const clearTimers = async () => {
@@ -118,8 +180,8 @@ export default function SettingsPage() {
         </div>
       </header>
 
-      <main className="max-w-2xl mx-auto px-6 py-10">
-        <div className="bg-white border border-slate-200 shadow-sm p-8 rounded-sm">
+      <main className="max-w-3xl mx-auto px-6 py-10 space-y-6">
+        <section className="bg-white border border-slate-200 shadow-sm p-8 rounded-sm">
           <div className="mb-6 border-b border-slate-100 pb-4">
             <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
               ⏱️ Game Schedule
@@ -179,7 +241,113 @@ export default function SettingsPage() {
               )}
             </div>
           </div>
-        </div>
+        </section>
+
+        <section className="bg-white border border-slate-200 shadow-sm p-8 rounded-sm">
+          <div className="mb-6 border-b border-slate-100 pb-4">
+            <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight">Geo Enforcement</h2>
+            <p className="text-slate-500 text-xs font-medium mt-1">
+              Choose how registration handles geofence and IP location mismatches.
+            </p>
+          </div>
+          <select
+            value={geoEnforcement}
+            onChange={(e) => setGeoEnforcement(e.target.value as GeoEnforcement)}
+            className="w-full bg-slate-50 border border-slate-200 p-4 text-slate-900 font-bold focus:outline-none focus:border-blue-900 transition-colors rounded-sm"
+          >
+            <option value="reject">Reject mismatches</option>
+            <option value="flag">Allow and flag mismatches</option>
+          </select>
+          <p className="text-[10px] text-slate-400 mt-2 font-medium">
+            Geofences are configured in Locations. Flag mode keeps suspicious entries visible in admin tables.
+          </p>
+        </section>
+
+        <section className="bg-white border border-slate-200 shadow-sm p-8 rounded-sm">
+          <div className="mb-6 border-b border-slate-100 pb-4">
+            <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight">Prize Stagger</h2>
+            <p className="text-slate-500 text-xs font-medium mt-1">
+              Control how much real-prize inventory is released over time.
+            </p>
+          </div>
+
+          <div className="space-y-6">
+            <div>
+              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">
+                Stagger Mode
+              </label>
+              <select
+                value={staggerMode}
+                onChange={(e) => setStaggerMode(e.target.value as StaggerMode)}
+                className="w-full bg-slate-50 border border-slate-200 p-4 text-slate-900 font-bold focus:outline-none focus:border-blue-900 transition-colors rounded-sm"
+              >
+                <option value="linear">Linear release</option>
+                <option value="stepped">Stepped schedule</option>
+                <option value="immediate">Immediate release</option>
+              </select>
+              <p className="text-[10px] text-slate-400 mt-2 font-medium">
+                Linear releases steadily across the challenge window. Immediate releases all inventory now.
+              </p>
+            </div>
+
+            {staggerMode === "stepped" && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest">Schedule Steps</h3>
+                  <button
+                    type="button"
+                    onClick={addStaggerRow}
+                    className="bg-slate-900 text-white px-4 py-2 text-xs font-bold uppercase tracking-widest hover:bg-slate-800"
+                  >
+                    Add Step
+                  </button>
+                </div>
+
+                {staggerRows.map((row, index) => (
+                  <div key={index} className="grid grid-cols-1 md:grid-cols-[1fr_140px_auto] gap-3 items-end">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">
+                        Release At
+                      </label>
+                      <input
+                        type="datetime-local"
+                        value={row.releaseAt}
+                        onChange={(e) => updateStaggerRow(index, "releaseAt", e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-200 p-3 text-slate-900 font-bold focus:outline-none focus:border-blue-900 rounded-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">
+                        Percent
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={row.releasePercent}
+                        onChange={(e) => updateStaggerRow(index, "releasePercent", e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-200 p-3 text-slate-900 font-bold focus:outline-none focus:border-blue-900 rounded-sm"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeStaggerRow(index)}
+                      className="bg-red-50 text-red-600 border border-red-100 px-4 py-3 text-xs font-bold uppercase tracking-widest hover:bg-red-100"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+
+                {staggerRows.length === 0 && (
+                  <div className="border border-dashed border-slate-200 p-6 text-center text-sm text-slate-400">
+                    No schedule steps yet.
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
       </main>
     </div>
   );

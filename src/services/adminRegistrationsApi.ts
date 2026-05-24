@@ -1,4 +1,4 @@
-import { api } from "@/lib/apiClient";
+import { api, normalizePaginated } from "@/lib/apiClient";
 import { adminCampaignApiPath } from "@/lib/campaign";
 
 export interface AdminRegistrationRow {
@@ -10,7 +10,8 @@ export interface AdminRegistrationRow {
   registeredAt?: string;
   status: "completed" | "incomplete";
   geoStatus?: string;
-  locationId?: string;
+  locationId?: string | null;
+  ipGeoStatus?: string | null;
 }
 
 export async function deleteRegistration(id: string): Promise<void> {
@@ -28,5 +29,9 @@ export async function fetchRegistrationsAdminPage(
 }> {
   const params = new URLSearchParams({ limit: String(limit) });
   if (cursor) params.set("cursor", cursor);
-  return api.get(`${adminCampaignApiPath("/registrations")}?${params}`, true);
+  const res = await api.get<Record<string, unknown>>(
+    `${adminCampaignApiPath("/registrations")}?${params}`,
+    true
+  );
+  return normalizePaginated<AdminRegistrationRow[]>(res);
 }

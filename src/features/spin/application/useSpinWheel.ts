@@ -222,8 +222,24 @@ export function useSpinWheel(prizes: Prize[]): UseSpinWheelResult {
         return;
       }
       if (err instanceof ApiError) {
+        if (err.code === "SPIN_TOKEN_INVALID" || err.code === "SPIN_TOKEN_REQUIRED") {
+          setError("Your spin token expired. Please return to the quiz and try again.");
+          return;
+        }
         if (err.code === "SPIN_TOKEN_ALREADY_USED") {
           setError("This spin has already been used.");
+          return;
+        }
+        if (err.code === "GEO_OUTSIDE_ZONE") {
+          setError("You are outside the allowed challenge zone.");
+          return;
+        }
+        if (err.code === "NO_CONSOLATION_PRIZES") {
+          setError("The wheel is missing a consolation prize. Please contact the event team.");
+          return;
+        }
+        if (err.code === "SPIN_POOL_EMPTY") {
+          setError("No prizes are available right now. Please try again later.");
           return;
         }
         setError(err.message);

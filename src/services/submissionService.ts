@@ -2,7 +2,7 @@
  * submissionService.ts
  */
 
-import { api } from "@/lib/apiClient";
+import { api, normalizePaginated } from "@/lib/apiClient";
 import { adminCampaignApiPath, campaignApiPath } from "@/lib/campaign";
 import { getSessionId } from "@/lib/session";
 
@@ -16,6 +16,9 @@ export interface Submission {
   status: string;
   spinToken?: string;
   submittedAt?: string;
+  geoStatus?: string;
+  locationId?: string | null;
+  sessionId?: string;
 }
 
 interface ApiResponse<T> {
@@ -66,12 +69,11 @@ export const submissionService = {
   }> {
     const params = new URLSearchParams({ limit: String(limit) });
     if (cursor) params.set("cursor", cursor);
-    return api.get<{
-      success: boolean;
-      data: Submission[];
-      nextCursor: string | null;
-      hasMore: boolean;
-    }>(`${adminCampaignApiPath("/submissions")}?${params}`, true);
+    const res = await api.get<Record<string, unknown>>(
+      `${adminCampaignApiPath("/submissions")}?${params}`,
+      true
+    );
+    return normalizePaginated<Submission[]>(res);
   },
 
   async delete(id: string): Promise<void> {

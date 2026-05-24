@@ -26,6 +26,20 @@ class ApiError extends Error {
   }
 }
 
+export function normalizePaginated<T>(json: Record<string, unknown>): {
+  success: boolean;
+  data: T;
+  nextCursor: string | null;
+  hasMore: boolean;
+} {
+  return {
+    success: Boolean(json.success),
+    data: json.data as T,
+    nextCursor: (json.nextCursor ?? json.next_cursor ?? null) as string | null,
+    hasMore: Boolean(json.hasMore ?? json.has_more),
+  };
+}
+
 let csrfToken: string | null = null;
 
 async function fetchCsrfToken(): Promise<string> {
@@ -94,6 +108,14 @@ async function request<T>(endpoint: string, options: RequestOptions = {}, allowC
     ) {
       csrfToken = null;
       return request<T>(endpoint, options, false);
+    }
+    if (res.status === 429) {
+      throw new ApiError(
+        res.status,
+        json.code || "RATE_LIMITED",
+        json.message || "Too many attempts. Please wait and try again.",
+        json.data
+      );
     }
     throw new ApiError(res.status, json.code, json.message || "Request failed.", json.data);
   }

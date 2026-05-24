@@ -89,10 +89,32 @@ export default function SubmissionsPage() {
 
   const downloadCSV = (data: Submission[], filename: string) => {
     if (data.length === 0) return;
-    const headers = ["ID", "Full Name", "Score", "Total", "Percentage", "Prize", "Date", "Time"];
+    const headers = [
+      "ID",
+      "Full Name",
+      "Score",
+      "Total",
+      "Percentage",
+      "Prize",
+      "Geo Status",
+      "Location ID",
+      "Date",
+      "Time",
+    ];
     const rows = data.map((sub) => {
       const { d, t } = formatSubmitted(sub);
-      return [sub.id, `"${sub.fullName}"`, sub.score, sub.total, `${sub.percentage}%`, sub.prize, d, t];
+      return [
+        sub.id,
+        `"${sub.fullName}"`,
+        sub.score,
+        sub.total,
+        `${sub.percentage}%`,
+        sub.prize,
+        sub.geoStatus || "",
+        sub.locationId || "",
+        d,
+        t,
+      ];
     });
     const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
@@ -123,7 +145,7 @@ export default function SubmissionsPage() {
   const handleDelete = async (submissionId: string, fullName: string) => {
     if (
       !confirm(
-        `Are you sure you want to delete records for "${fullName}"?\n\nThis will delete:\n1. Their submission\n2. Their session record\n3. Their registration\n4. Their name lock (they can play again)`
+        `Are you sure you want to delete records for "${fullName}"?\n\nThis will delete:\n1. Their submission\n2. Their session record\n3. Their linked registration\n\nThey can play again after deletion.`
       )
     ) {
       return;
@@ -132,7 +154,7 @@ export default function SubmissionsPage() {
     try {
       await submissionService.delete(submissionId);
       await loadAllSubmissions();
-      alert("Submission, session, registration, and name lock deleted successfully.");
+      alert("Submission and linked registration records deleted successfully.");
     } catch (err: unknown) {
       console.error("Delete failed:", err);
       const msg = err instanceof Error ? err.message : "Unknown error";
@@ -490,6 +512,8 @@ export default function SubmissionsPage() {
                         <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Player Name</th>
                         <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest text-center">Score</th>
                         <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Prize Won</th>
+                        <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Geo Status</th>
+                        <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Location ID</th>
                         <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest text-right">Timestamp</th>
                         {showDelete && (
                             <th className="px-6 py-4 text-[10px] font-bold text-red-500 uppercase tracking-widest text-right">Delete</th>
@@ -527,6 +551,14 @@ export default function SubmissionsPage() {
                                 {sub.prize || "—"}
                                 {realPrizeNames.has(sub.prize) && " 🏆"}
                             </span>
+                        </td>
+                        <td className="px-6 py-4">
+                            <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
+                                {sub.geoStatus || "unknown"}
+                            </span>
+                        </td>
+                        <td className="px-6 py-4 text-xs font-mono text-slate-500">
+                            {sub.locationId || "—"}
                         </td>
                         <td className="px-6 py-4 text-right">
                             <div className="flex flex-col items-end">

@@ -124,6 +124,8 @@ export default function RegistrationsPage() {
                 <tr className="bg-slate-50 border-b border-slate-200">
                   <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Status</th>
                   <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Full Name</th>
+                  <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Geo Status</th>
+                  <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Location ID</th>
                   <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">IP Address</th>
                   <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Registered At</th>
                   <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest text-right">Action</th>
@@ -149,6 +151,21 @@ export default function RegistrationsPage() {
                         <div className="font-bold text-slate-900 text-sm">{reg.fullName}</div>
                         <div className="text-[10px] text-slate-400 font-mono truncate max-w-[150px]">{reg.id}</div>
                       </td>
+                      <td className="px-6 py-4">
+                        <div className="flex flex-col gap-1">
+                          <span className="inline-flex w-fit items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
+                            {reg.geoStatus || "unknown"}
+                          </span>
+                          {reg.ipGeoStatus ? (
+                            <span className="inline-flex w-fit items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-700 uppercase tracking-wider">
+                              IP {reg.ipGeoStatus}
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 text-xs font-mono text-slate-500">
+                        {reg.locationId || "—"}
+                      </td>
                       <td className="px-6 py-4 text-xs font-mono text-slate-600">{reg.ip}</td>
                       <td className="px-6 py-4 text-xs text-slate-600">
                         {reg.registeredAt ? new Date(reg.registeredAt).toLocaleString() : "—"}
@@ -168,7 +185,7 @@ export default function RegistrationsPage() {
                 })}
                 {registrations.length === 0 && !listLoading && (
                   <tr>
-                    <td colSpan={5} className="px-6 py-12 text-center text-slate-400 text-sm">
+                    <td colSpan={7} className="px-6 py-12 text-center text-slate-400 text-sm">
                       No registrations found.
                     </td>
                   </tr>

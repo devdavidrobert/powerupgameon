@@ -11,7 +11,13 @@ import { generateUUID } from "@/lib/utils";
 interface RegisterResponse {
   success: boolean;
   message: string;
-  data: { sessionId: string; fullName: string };
+  data: {
+    sessionId: string;
+    fullName: string;
+    geoStatus?: string;
+    locationId?: string | null;
+    ipGeoStatus?: string | null;
+  };
 }
 
 export function useRegistration() {
@@ -54,6 +60,7 @@ export function useRegistration() {
           err.code === "SESSION_COOLDOWN" ||
           err.code === "NAME_TAKEN" ||
           err.code === "GEO_OUTSIDE_ZONE" ||
+          err.code === "GEO_IP_MISMATCH" ||
           err.code === "DEVICE_ALREADY_USED" ||
           err.code === "IP_DEVICE_CONFLICT"
         ) {

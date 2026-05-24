@@ -29,6 +29,7 @@ vi.mock("@/services/submissionService", () => ({
 }));
 
 import { useSpinWheel, SPIN_TOKEN_KEY } from "../application/useSpinWheel";
+import { ApiError } from "@/lib/apiClient";
 
 const prizes: Prize[] = [
   { id: "p1", name: "Steam Can", order: 1, isRealPrize: true },
@@ -178,5 +179,27 @@ describe("useSpinWheel", () => {
       },
       { timeout: 3000 }
     );
+  });
+
+  it.each([
+    ["SPIN_TOKEN_INVALID", "expired"],
+    ["SPIN_TOKEN_REQUIRED", "expired"],
+    ["GEO_OUTSIDE_ZONE", "outside the allowed"],
+    ["NO_CONSOLATION_PRIZES", "missing a consolation"],
+    ["SPIN_POOL_EMPTY", "No prizes are available"],
+  ])("shows a clear message for %s", async (code, expected) => {
+    spinMock.mockRejectedValue(new ApiError(400, code, "Backend message"));
+
+    const { result } = renderHook(() => useSpinWheel(prizes));
+
+    await act(async () => {
+      void result.current.spin();
+      await Promise.resolve();
+    });
+
+    await waitFor(() => {
+      expect(result.current.error).toContain(expected);
+    });
+    expect(result.current.phase).toBe("idle");
   });
 });

@@ -12,7 +12,10 @@ export interface Campaign {
   challengeStartTime?: number | null;
   challengeEndTime?: number | null;
   staggerMode?: string;
+  staggerSchedule?: { releaseAt: number; releasePercent: number }[] | null;
   geoEnforcement?: string;
+  createdAt?: number | null;
+  updatedAt?: number | null;
 }
 
 interface ApiResponse<T> {
