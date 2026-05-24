@@ -23,3 +23,10 @@ export function statusFromApiErrorCode(
   if (code === "CHALLENGE_ENDED") return "ended";
   return null;
 }
+
+export function parseChallengeStartTimeFromErrorData(
+  data: Record<string, unknown> | undefined
+): Date | null {
+  if (!data) return null;
+  return parseChallengeTime(data.challengeStartTime as number | string | null | undefined);
+}

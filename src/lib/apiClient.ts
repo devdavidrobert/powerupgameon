@@ -18,7 +18,8 @@ class ApiError extends Error {
   constructor(
     public status: number,
     public code: string | undefined,
-    message: string
+    message: string,
+    public data?: Record<string, unknown>
   ) {
     super(message);
     this.name = "ApiError";
@@ -77,7 +78,12 @@ async function request<T>(endpoint: string, options: RequestOptions = {}, allowC
   const json = (await res.json().catch(() => ({
     success: false,
     message: "Invalid server response.",
-  }))) as { success?: boolean; message?: string; code?: string };
+  }))) as {
+    success?: boolean;
+    message?: string;
+    code?: string;
+    data?: Record<string, unknown>;
+  };
 
   if (!res.ok) {
     if (
@@ -89,7 +95,7 @@ async function request<T>(endpoint: string, options: RequestOptions = {}, allowC
       csrfToken = null;
       return request<T>(endpoint, options, false);
     }
-    throw new ApiError(res.status, json.code, json.message || "Request failed.");
+    throw new ApiError(res.status, json.code, json.message || "Request failed.", json.data);
   }
 
   return json as T;
