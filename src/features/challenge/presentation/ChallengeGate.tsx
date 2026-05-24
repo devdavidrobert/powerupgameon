@@ -49,21 +49,21 @@ type ChallengeGateProps = {
   children: ReactNode;
 };
 
-function resolveInitialStatus(campaignSlug?: string): ChallengeWindowStatus {
-  try {
-    requireCampaignSlug(campaignSlug);
-    return "loading";
-  } catch (err) {
-    if (err instanceof CampaignRequiredError) return "campaign_required";
-    return "error";
-  }
-}
-
 export default function ChallengeGate({ campaignSlug, children }: ChallengeGateProps) {
-  const [status, setStatus] = useState<ChallengeWindowStatus>(() =>
-    resolveInitialStatus(campaignSlug)
-  );
+  const [status, setStatus] = useState<ChallengeWindowStatus>("loading");
   const [startTime, setStartTime] = useState<Date | null>(null);
+
+  useEffect(() => {
+    try {
+      requireCampaignSlug(campaignSlug);
+    } catch (err) {
+      if (err instanceof CampaignRequiredError) {
+        setStatus("campaign_required");
+      } else {
+        setStatus("error");
+      }
+    }
+  }, [campaignSlug]);
 
   const reportChallengeApiError = useCallback((error: unknown) => {
     if (error instanceof CampaignRequiredError) {
