@@ -21,7 +21,7 @@ export default function PrizesPage() {
 
   const loadPrizes = useCallback(async () => {
     try {
-      const list = await prizeService.getAll();
+      const list = await prizeService.getAllAdmin();
       setPrizes(
         list.map((p) => ({
           ...p,

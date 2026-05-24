@@ -68,7 +68,7 @@ export default function SubmissionsPage() {
     if (!user) return;
     const loadPrizes = async () => {
       try {
-        const prizes = await prizeService.getAll();
+        const prizes = await prizeService.getAllAdmin();
         const realSet = new Set<string>();
         prizes.forEach((p) => {
           if (p.isRealPrize === true) realSet.add(p.name);

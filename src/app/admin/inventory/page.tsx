@@ -19,7 +19,7 @@ export default function InventoryAdminPage() {
     const [inv, locs, prizeList] = await Promise.all([
       inventoryService.list(),
       locationService.list(),
-      prizeService.getAll(),
+      prizeService.getAllAdmin(),
     ]);
     setRows(inv);
     setLocations(locs);

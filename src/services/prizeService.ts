@@ -17,6 +17,11 @@ export const prizeService = {
     return res.data;
   },
 
+  async getAllAdmin(): Promise<Prize[]> {
+    const res = await api.get<ApiResponse<Prize[]>>(adminCampaignApiPath("/prizes"), true);
+    return res.data;
+  },
+
   async getById(id: string): Promise<Prize> {
     const res = await api.get<ApiResponse<Prize>>(campaignApiPath(`/prizes/${id}`));
     return res.data;
