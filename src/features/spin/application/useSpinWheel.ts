@@ -242,6 +242,10 @@ export function useSpinWheel(prizes: Prize[]): UseSpinWheelResult {
           setError("No prizes are available right now. Please try again later.");
           return;
         }
+        if (err.code === "RATE_LIMITED") {
+          setError(err.message || "Too many spin attempts. Please wait and try again.");
+          return;
+        }
         setError(err.message);
         return;
       }

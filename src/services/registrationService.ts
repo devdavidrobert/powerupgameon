@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 import { useChallengeApiError } from "@/features/challenge/presentation/ChallengeGate";
+import {
+  isKnownRegistrationError,
+  registrationErrorMessage,
+} from "@/features/registration/domain/registrationErrors";
 import { api, ApiError } from "@/lib/apiClient";
 import { campaignApiPath, requestGeolocation } from "@/lib/campaign";
 import { getDeviceFingerprint } from "@/lib/deviceFingerprint";
@@ -56,15 +60,8 @@ export function useRegistration() {
         return false;
       }
       if (err instanceof ApiError) {
-        if (
-          err.code === "SESSION_COOLDOWN" ||
-          err.code === "NAME_TAKEN" ||
-          err.code === "GEO_OUTSIDE_ZONE" ||
-          err.code === "GEO_IP_MISMATCH" ||
-          err.code === "DEVICE_ALREADY_USED" ||
-          err.code === "IP_DEVICE_CONFLICT"
-        ) {
-          alert(err.message || "This device has already participated in the challenge. One entry per person.");
+        if (isKnownRegistrationError(err.code)) {
+          alert(registrationErrorMessage(err.code, err.message));
         } else {
           alert("Registration failed. Please check your internet connection.");
         }

@@ -13,6 +13,7 @@ import { useQuestions } from "@/hooks/useQuestions";
 import { useRegistration } from "@/services/registrationService";
 import { submissionService } from "@/services/submissionService";
 import { getSessionId, clearSession } from "@/lib/session";
+import { ApiError } from "@/lib/apiClient";
 
 type ChallengeHomeProps = {
   campaignSlug: string;
@@ -99,6 +100,10 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
       }
     } catch (err) {
       if (reportChallengeApiError(err)) {
+        return;
+      }
+      if (err instanceof ApiError && err.code === "RATE_LIMITED") {
+        alert(err.message || "Too many submissions. Please wait and try again.");
         return;
       }
       alert("Submission failed. Please check your connection.");

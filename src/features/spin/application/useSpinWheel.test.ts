@@ -187,8 +187,11 @@ describe("useSpinWheel", () => {
     ["GEO_OUTSIDE_ZONE", "outside the allowed"],
     ["NO_CONSOLATION_PRIZES", "missing a consolation"],
     ["SPIN_POOL_EMPTY", "No prizes are available"],
+    ["RATE_LIMITED", "Too many spin attempts"],
   ])("shows a clear message for %s", async (code, expected) => {
-    spinMock.mockRejectedValue(new ApiError(400, code, "Backend message"));
+    spinMock.mockRejectedValue(
+      new ApiError(429, code, code === "RATE_LIMITED" ? "Too many spin attempts. Please wait." : "Backend message")
+    );
 
     const { result } = renderHook(() => useSpinWheel(prizes));
 

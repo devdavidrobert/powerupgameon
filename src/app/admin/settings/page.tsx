@@ -110,6 +110,7 @@ export default function SettingsPage() {
         staggerMode,
         staggerSchedule,
       });
+      await fetchSettings();
       alert("Settings updated successfully!");
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : "Unknown error";
@@ -142,6 +143,7 @@ export default function SettingsPage() {
     setIsSaving(true);
     try {
       await settingsService.clearTimers();
+      await fetchSettings();
       alert("Timers removed.");
     } catch (e) {
       console.error(e);
@@ -180,7 +182,7 @@ export default function SettingsPage() {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-6 py-10 space-y-6">
+      <main className="max-w-3xl mx-auto px-6 py-10 pb-28 space-y-6">
         <section className="bg-white border border-slate-200 shadow-sm p-8 rounded-sm">
           <div className="mb-6 border-b border-slate-100 pb-4">
             <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
@@ -222,21 +224,13 @@ export default function SettingsPage() {
             </div>
 
             <div className="flex gap-3 pt-4">
-              <button
-                onClick={() => void saveSettings()}
-                disabled={isSaving}
-                className="flex-1 bg-blue-900 text-white py-3 px-6 font-bold text-sm uppercase tracking-widest hover:bg-blue-800 transition-all shadow-lg shadow-blue-900/10 disabled:opacity-50"
-              >
-                {isSaving ? "Saving..." : "Save Configuration"}
-              </button>
-
               {(startTime || endTime) && (
                 <button
                   onClick={() => void clearTimers()}
                   disabled={isSaving}
                   className="bg-red-50 text-red-600 border border-red-100 py-3 px-6 font-bold text-sm uppercase tracking-widest hover:bg-red-100 transition-colors"
                 >
-                  Clear All
+                  Clear Timers
                 </button>
               )}
             </div>
@@ -278,7 +272,13 @@ export default function SettingsPage() {
               </label>
               <select
                 value={staggerMode}
-                onChange={(e) => setStaggerMode(e.target.value as StaggerMode)}
+                onChange={(e) => {
+                  const next = e.target.value as StaggerMode;
+                  setStaggerMode(next);
+                  if (next !== "stepped") {
+                    setStaggerRows([]);
+                  }
+                }}
                 className="w-full bg-slate-50 border border-slate-200 p-4 text-slate-900 font-bold focus:outline-none focus:border-blue-900 transition-colors rounded-sm"
               >
                 <option value="linear">Linear release</option>
@@ -349,6 +349,19 @@ export default function SettingsPage() {
           </div>
         </section>
       </main>
+
+      <div className="sticky bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur-sm">
+        <div className="max-w-3xl mx-auto px-6 py-4">
+          <button
+            type="button"
+            onClick={() => void saveSettings()}
+            disabled={isSaving}
+            className="w-full bg-blue-900 text-white py-4 px-6 font-bold text-sm uppercase tracking-widest hover:bg-blue-800 transition-all shadow-lg shadow-blue-900/10 disabled:opacity-50"
+          >
+            {isSaving ? "Saving..." : "Save All Settings"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
