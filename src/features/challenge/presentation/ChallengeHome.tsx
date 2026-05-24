@@ -47,6 +47,7 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [answers, setAnswers] = useState<Array<QuestionAnswerValue | null>>([]);
+  const [requiresGeolocation, setRequiresGeolocation] = useState(false);
   const { registerAndStart, isLoading: isRegistering } = useRegistration(requiresGeolocation);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -58,7 +59,6 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
   const [playerOutcomeCopy, setPlayerOutcomeCopy] = useState<ResolvedPlayerOutcomeCopy>(() =>
     resolvePlayerOutcomeCopy(null)
   );
-  const [requiresGeolocation, setRequiresGeolocation] = useState(false);
   const [alreadyCompleted, setAlreadyCompleted] = useState(false);
   const [completionChecked, setCompletionChecked] = useState(false);
 
