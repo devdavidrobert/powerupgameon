@@ -2,10 +2,18 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { KenafricLogo } from "@/components/KenafricLogo";
 import IdentityForm from "@/components/home/IdentityForm";
 import QuizBoard from "@/components/home/QuizBoard";
 import StepperHeader from "@/components/home/StepperHeader";
+import { KenafricLogo } from "@/components/KenafricLogo";
+import { normalizeBrandLogos, resolveDisplayBrandLogos, type BrandLogo } from "@/features/branding/domain/brandLogo";
+import PlayerExitButton from "@/features/playerOutcome/presentation/PlayerExitButton";
+import {
+  normalizePlayerOutcomeCopy,
+  resolveExitButtonLabel,
+  resolvePlayerOutcomeCopy,
+  type ResolvedPlayerOutcomeCopy,
+} from "@/features/playerOutcome/domain/playerOutcomeCopy";
 import { markChallengeCompleted, hasCompletedChallenge } from "../domain/challengeCompletion";
 import ChallengeGate, { useChallengeApiError } from "./ChallengeGate";
 import ChallengeStatusScreen from "./ChallengeStatusScreen";
@@ -45,6 +53,10 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
   const [finalScore, setFinalScore] = useState(0);
   const [spinPassPercent, setSpinPassPercent] = useState(100);
   const [requiredSpinPercent, setRequiredSpinPercent] = useState(100);
+  const [brandLogos, setBrandLogos] = useState<BrandLogo[]>(() => resolveDisplayBrandLogos([]));
+  const [playerOutcomeCopy, setPlayerOutcomeCopy] = useState<ResolvedPlayerOutcomeCopy>(() =>
+    resolvePlayerOutcomeCopy(null)
+  );
   const [alreadyCompleted, setAlreadyCompleted] = useState(false);
   const [completionChecked, setCompletionChecked] = useState(false);
 
@@ -56,6 +68,8 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
   useEffect(() => {
     void settingsService.getPublic(campaignSlug).then((s) => {
       setSpinPassPercent(s.spinPassPercent ?? 100);
+      setBrandLogos(resolveDisplayBrandLogos(normalizeBrandLogos(s.brandLogos)));
+      setPlayerOutcomeCopy(resolvePlayerOutcomeCopy(normalizePlayerOutcomeCopy(s.playerOutcomeCopy)));
     });
   }, [campaignSlug]);
 
@@ -77,7 +91,7 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
   }
 
   if (alreadyCompleted && !showLostModal) {
-    return <ChallengeStatusScreen status="already_completed" />;
+    return <ChallengeStatusScreen status="already_completed" campaignSlug={campaignSlug} />;
   }
 
   const startQuiz = async () => {
@@ -160,6 +174,7 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
               setLastName={setLastName}
               startQuiz={startQuiz}
               isLoading={isRegistering}
+              brandLogos={brandLogos}
             />
           )}
           {stage === "quiz" && (
@@ -168,11 +183,15 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
               answers={answers}
               setAnswers={setAnswers}
               goToSpin={goToSpin}
+              brandLogos={brandLogos}
             />
           )}
         </main>
 
         <footer className="py-6 text-center">
+          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">
+            Powered by
+          </p>
           <KenafricLogo className="h-10 w-auto mx-auto" />
         </footer>
       </div>
@@ -192,7 +211,9 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
             <div className="w-20 h-20 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-6 text-4xl shadow-inner">
               👋
             </div>
-            <h2 className="text-2xl font-black text-slate-900 mb-2">Game Over</h2>
+            <h2 className="text-2xl font-black text-slate-900 mb-2">
+              {playerOutcomeCopy.belowThresholdTitle}
+            </h2>
             <p className="text-slate-500 font-medium mb-6">
               You scored <span className="text-blue-900 font-bold">{finalScore}%</span> on graded
               questions. You need <span className="text-blue-900 font-bold">{requiredSpinPercent}%</span>{" "}
@@ -201,17 +222,15 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
 
             <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 mb-8">
               <p className="text-lg font-bold text-slate-800">
-                Thank you for your participation. Happy Holidays!
+                {playerOutcomeCopy.belowThresholdMessage}
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowLostModal(false)}
-              className="w-full py-4 bg-slate-900 text-white font-bold uppercase tracking-widest rounded-xl hover:bg-slate-800 transition-colors shadow-lg"
-            >
-              Close
-            </button>
+            <PlayerExitButton
+              label={resolveExitButtonLabel(playerOutcomeCopy, "Close")}
+              url={playerOutcomeCopy.exitButtonUrl || undefined}
+              onFallbackClick={() => setShowLostModal(false)}
+            />
           </div>
         </div>
       )}

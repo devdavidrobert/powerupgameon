@@ -6,6 +6,7 @@ import { signOutAdmin } from "@/lib/adminSession";
 import { auth } from "@/lib/firebase";
 import { ApiError } from "@/lib/apiClient";
 import { prizeService } from "@/services/prizeService";
+import PrizeImageUpload from "@/features/prizes/presentation/PrizeImageUpload";
 import type { Prize } from "@/types/prize";
 
 export default function PrizesPage() {
@@ -72,6 +73,11 @@ export default function PrizesPage() {
       isRealPrize: editIsRealPrize,
     });
     setEditingId(null);
+    await loadPrizes();
+  };
+
+  const updatePrizeImage = async (prizeId: string, imageUrl: string | null) => {
+    await prizeService.update(prizeId, { imageUrl });
     await loadPrizes();
   };
 
@@ -191,6 +197,13 @@ export default function PrizesPage() {
 
                 {editingId === p.id ? (
                   <div className="space-y-5">
+                    <PrizeImageUpload
+                      prizeId={p.id}
+                      imageUrl={p.imageUrl}
+                      prizeName={p.name}
+                      onUploaded={(imageUrl) => void updatePrizeImage(p.id, imageUrl)}
+                    />
+
                     <input
                       autoFocus
                       value={editName}
@@ -233,7 +246,13 @@ export default function PrizesPage() {
                   </div>
                 ) : (
                   <>
-                    <p className="text-xl font-bold text-slate-900 mt-2">{p.name}</p>
+                    <PrizeImageUpload
+                      prizeId={p.id}
+                      imageUrl={p.imageUrl}
+                      prizeName={p.name}
+                      onUploaded={(imageUrl) => void updatePrizeImage(p.id, imageUrl)}
+                    />
+                    <p className="text-xl font-bold text-slate-900 mt-4">{p.name}</p>
                     <div className="flex gap-3 mt-6">
                       <button onClick={() => startEdit(p)} className="text-blue-600 hover:text-blue-800 text-sm font-bold">
                         Edit

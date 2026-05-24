@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import QuestionAnswerInput from "@/features/questions/presentation/QuestionAnswerInput";
-import { SteamLogo } from "@/components/SteamLogo";
+import CampaignBrandLogos from "@/features/branding/presentation/CampaignBrandLogos";
+import type { BrandLogo } from "@/features/branding/domain/brandLogo";
 import {
   isQuestionAnswered,
   questionPromptLabel,
@@ -16,6 +17,7 @@ interface QuizBoardProps {
   answers: Array<QuestionAnswerValue | null>;
   setAnswers: (answers: Array<QuestionAnswerValue | null>) => void;
   goToSpin: () => void;
+  brandLogos: BrandLogo[];
 }
 
 export default function QuizBoard({
@@ -23,6 +25,7 @@ export default function QuizBoard({
   answers,
   setAnswers,
   goToSpin,
+  brandLogos,
 }: QuizBoardProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [inputError, setInputError] = useState<string | null>(null);
@@ -75,7 +78,11 @@ export default function QuizBoard({
   return (
     <div className="w-full max-w-4xl mx-auto px-4 md:px-6 h-full flex flex-col justify-start pt-4 md:pt-16 pb-6 overflow-hidden">
       <div className="flex-shrink-0 flex flex-col gap-4 mb-4 px-1">
-        <SteamLogo className="h-8 md:h-10 w-auto object-contain self-start" />
+        <CampaignBrandLogos
+          logos={brandLogos}
+          className="flex items-center gap-4 self-start"
+          logoClassName="h-8 md:h-10 w-auto object-contain"
+        />
 
         <div className="flex items-center justify-between w-full border-b border-slate-100 pb-2">
           <div className="flex items-baseline gap-2">

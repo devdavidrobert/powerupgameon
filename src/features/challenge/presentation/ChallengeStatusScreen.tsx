@@ -1,17 +1,21 @@
 "use client";
 
-import { SteamLogo } from "@/components/SteamLogo";
+import CampaignBrandLogos from "@/features/branding/presentation/CampaignBrandLogos";
+import { useCampaignBrandLogos } from "@/features/branding/application/useCampaignBrandLogos";
 import type { ChallengeWindowStatus } from "../domain/challengeWindow";
 
 type ChallengeStatusScreenProps = {
   status: ChallengeWindowStatus;
   startTime?: Date | null;
+  campaignSlug?: string;
 };
 
 export default function ChallengeStatusScreen({
   status,
   startTime = null,
+  campaignSlug,
 }: ChallengeStatusScreenProps) {
+  const { logos: brandLogos } = useCampaignBrandLogos(campaignSlug);
   if (status === "loading") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -89,7 +93,11 @@ export default function ChallengeStatusScreen({
       <div className="min-h-screen relative overflow-hidden bg-slate-50 flex items-center justify-center p-4">
         {background}
         <div className="relative z-10 w-full max-w-lg bg-white/80 backdrop-blur-md border border-slate-200 shadow-xl rounded-2xl p-10 text-center animate-fade-in">
-          <SteamLogo className="h-20 w-auto object-contain mx-auto mb-8 grayscale opacity-70" />
+          <CampaignBrandLogos
+            logos={brandLogos}
+            className="flex items-center justify-center gap-4 mb-8"
+            logoClassName="h-20 w-auto object-contain mx-auto grayscale opacity-70"
+          />
           <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
             Challenge Closed
           </h1>
@@ -116,7 +124,11 @@ export default function ChallengeStatusScreen({
       <div className="min-h-screen relative overflow-hidden bg-slate-50 flex items-center justify-center p-4">
         {background}
         <div className="relative z-10 w-full max-w-lg bg-white/80 backdrop-blur-md border border-slate-200 shadow-xl rounded-2xl p-10 text-center animate-fade-in">
-          <SteamLogo className="h-20 w-auto object-contain mx-auto mb-8" />
+          <CampaignBrandLogos
+            logos={brandLogos}
+            className="flex items-center justify-center gap-4 mb-8"
+            logoClassName="h-20 w-auto object-contain mx-auto"
+          />
           <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
             Coming Soon
           </h1>
@@ -150,7 +162,11 @@ export default function ChallengeStatusScreen({
       <div className="min-h-screen relative overflow-hidden bg-slate-50 flex items-center justify-center p-4">
         {background}
         <div className="relative z-10 w-full max-w-lg bg-white/80 backdrop-blur-md border border-slate-200 shadow-xl rounded-2xl p-10 text-center animate-fade-in">
-          <SteamLogo className="h-20 w-auto object-contain mx-auto mb-8" />
+          <CampaignBrandLogos
+            logos={brandLogos}
+            className="flex items-center justify-center gap-4 mb-8"
+            logoClassName="h-20 w-auto object-contain mx-auto"
+          />
           <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
             Already Played
           </h1>

@@ -102,7 +102,7 @@ export default function ChallengeGate({ campaignSlug, children }: ChallengeGateP
   );
 
   if (status !== "loading" && status !== "open") {
-    return <ChallengeStatusScreen status={status} startTime={startTime} />;
+    return <ChallengeStatusScreen status={status} startTime={startTime} campaignSlug={campaignSlug} />;
   }
 
   return (
@@ -110,7 +110,7 @@ export default function ChallengeGate({ campaignSlug, children }: ChallengeGateP
       <div className={status === "loading" ? "hidden" : undefined} aria-hidden={status === "loading"}>
         {children}
       </div>
-      {status === "loading" && <ChallengeStatusScreen status="loading" />}
+      {status === "loading" && <ChallengeStatusScreen status="loading" campaignSlug={campaignSlug} />}
     </ChallengeWindowContext.Provider>
   );
 }

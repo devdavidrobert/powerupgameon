@@ -13,7 +13,7 @@ function contentSecurityPolicy(): string {
     "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://vercel.live https://va.vercel-scripts.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
-    "img-src 'self' data: blob: https://www.steamenergydrink.com https://kenafricbev.com",
+    "img-src 'self' data: blob: https://www.steamenergydrink.com https://kenafricbev.com https://firebasestorage.googleapis.com",
     `connect-src 'self' ${apiOrigin} https://www.googleapis.com https://*.googleapis.com https://*.gstatic.com https://*.firebaseio.com wss://*.firebaseio.com https://vitals.vercel-insights.com https://va.vercel-scripts.com`,
     "worker-src 'self' blob:",
     "frame-ancestors 'none'",
@@ -29,6 +29,11 @@ const nextConfig: NextConfig = {
       {
         protocol: "https",
         hostname: "www.steamenergydrink.com",
+        pathname: "/**",
+      },
+      {
+        protocol: "https",
+        hostname: "firebasestorage.googleapis.com",
         pathname: "/**",
       },
       {

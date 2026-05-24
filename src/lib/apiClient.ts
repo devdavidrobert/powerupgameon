@@ -12,6 +12,8 @@ type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   auth?: boolean;
+  /** When set, body is sent as-is (e.g. FormData) and Content-Type is omitted. */
+  rawBody?: BodyInit;
 };
 
 class ApiError extends Error {
@@ -63,11 +65,13 @@ async function getCsrfHeader(): Promise<Record<string, string>> {
 }
 
 async function request<T>(endpoint: string, options: RequestOptions = {}, allowCsrfRetry = true): Promise<T> {
-  const { method = "GET", body, auth: requiresAuth = false } = options;
+  const { method = "GET", body, auth: requiresAuth = false, rawBody } = options;
 
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
+  const headers: Record<string, string> = {};
+
+  if (!rawBody) {
+    headers["Content-Type"] = "application/json";
+  }
 
   if (requiresAuth) {
     const currentUser = auth.currentUser;
@@ -86,7 +90,11 @@ async function request<T>(endpoint: string, options: RequestOptions = {}, allowC
     method,
     headers,
     credentials: "include",
-    ...(body !== undefined && { body: JSON.stringify(body) }),
+    ...(rawBody !== undefined
+      ? { body: rawBody }
+      : body !== undefined
+        ? { body: JSON.stringify(body) }
+        : {}),
   });
 
   const json = (await res.json().catch(() => ({
@@ -146,6 +154,9 @@ export const api = {
       auth,
     });
   },
+
+  upload: <T>(endpoint: string, formData: FormData, requiresAuth = false) =>
+    request<T>(endpoint, { method: "POST", rawBody: formData, auth: requiresAuth }),
 };
 
 export { ApiError };

@@ -49,7 +49,12 @@ export const prizeService = {
     return res.data;
   },
 
-  async create(data: { name: string; isRealPrize?: boolean; order?: number }): Promise<Prize> {
+  async create(data: {
+    name: string;
+    isRealPrize?: boolean;
+    order?: number;
+    imageUrl?: string | null;
+  }): Promise<Prize> {
     const res = await api.post<ApiResponse<Prize>>(adminCampaignApiPath("/prizes"), data, true);
     return res.data;
   },

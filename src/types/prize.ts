@@ -3,5 +3,6 @@ export interface Prize {
   id: string;
   name: string;
   order: number;
-  isRealPrize?: boolean; // ← Add this line (optional, defaults to true)
+  isRealPrize?: boolean;
+  imageUrl?: string | null;
 }

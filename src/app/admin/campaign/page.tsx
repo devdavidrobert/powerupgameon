@@ -82,7 +82,7 @@ export default function CampaignDashboardPage() {
             <h3 className="text-lg font-bold text-slate-900 uppercase tracking-wide mb-2 group-hover:text-slate-800">
               Settings
             </h3>
-            <p className="text-xs text-slate-500">Manage start time and game configuration.</p>
+            <p className="text-xs text-slate-500">Manage start time, brand logos, and game configuration.</p>
             <div className="mt-6 flex items-center text-xs font-bold text-slate-800 uppercase tracking-wider opacity-0 group-hover:opacity-100 transition-opacity transform translate-y-2 group-hover:translate-y-0">
               Configure →
             </div>

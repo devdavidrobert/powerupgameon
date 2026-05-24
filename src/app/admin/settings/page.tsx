@@ -10,6 +10,14 @@ import {
   type StaggerMode,
   type StaggerStep,
 } from "@/services/settingsService";
+import AdminBrandLogoEditor from "@/features/branding/presentation/AdminBrandLogoEditor";
+import { normalizeBrandLogos, type BrandLogo } from "@/features/branding/domain/brandLogo";
+import AdminPlayerOutcomeEditor from "@/features/playerOutcome/presentation/AdminPlayerOutcomeEditor";
+import {
+  normalizePlayerOutcomeCopy,
+  playerOutcomeCopyForSave,
+  type PlayerOutcomeCopy,
+} from "@/features/playerOutcome/domain/playerOutcomeCopy";
 
 function toDatetimeLocalValue(value: number | string | null | undefined): string {
   if (value === null || value === undefined || value === "") return "";
@@ -35,6 +43,8 @@ export default function SettingsPage() {
   const [staggerMode, setStaggerMode] = useState<StaggerMode>("linear");
   const [staggerRows, setStaggerRows] = useState<Array<{ releaseAt: string; releasePercent: string }>>([]);
   const [spinPassPercent, setSpinPassPercent] = useState("100");
+  const [brandLogos, setBrandLogos] = useState<BrandLogo[]>([]);
+  const [playerOutcomeCopy, setPlayerOutcomeCopy] = useState<PlayerOutcomeCopy>({});
   const [isSaving, setIsSaving] = useState(false);
 
   const fetchSettings = useCallback(async () => {
@@ -45,6 +55,8 @@ export default function SettingsPage() {
       setGeoEnforcement(data.geoEnforcement ?? "reject");
       setStaggerMode(data.staggerMode ?? "linear");
       setSpinPassPercent(String(data.spinPassPercent ?? 100));
+      setBrandLogos(normalizeBrandLogos(data.brandLogos));
+      setPlayerOutcomeCopy(normalizePlayerOutcomeCopy(data.playerOutcomeCopy));
       setStaggerRows(
         (data.staggerSchedule ?? []).map((step) => ({
           releaseAt: toDatetimeLocalValue(step.releaseAt),
@@ -118,6 +130,8 @@ export default function SettingsPage() {
         geoEnforcement,
         staggerMode,
         staggerSchedule,
+        brandLogos: brandLogos,
+        playerOutcomeCopy: playerOutcomeCopyForSave(playerOutcomeCopy),
       });
       await fetchSettings();
       alert("Settings updated successfully!");
@@ -192,6 +206,40 @@ export default function SettingsPage() {
       </header>
 
       <main className="max-w-3xl mx-auto px-6 py-10 pb-28 space-y-6">
+        <section className="bg-white border border-slate-200 shadow-sm p-8 rounded-sm">
+          <div className="mb-6 border-b border-slate-100 pb-4">
+            <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
+              🤝 Brand logos
+            </h2>
+            <p className="text-slate-500 text-xs font-medium mt-1">
+              Logos shown on the public challenge form. Upload up to two partner brands and choose
+              which appears first.
+            </p>
+          </div>
+          <AdminBrandLogoEditor
+            logos={brandLogos}
+            onChange={setBrandLogos}
+            disabled={isSaving}
+          />
+        </section>
+
+        <section className="bg-white border border-slate-200 shadow-sm p-8 rounded-sm">
+          <div className="mb-6 border-b border-slate-100 pb-4">
+            <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
+              🎉 Player outcome copy
+            </h2>
+            <p className="text-slate-500 text-xs font-medium mt-1">
+              Customize the final messages shown when players win a prize, land on a consolation
+              segment, or fail to reach the spin threshold.
+            </p>
+          </div>
+          <AdminPlayerOutcomeEditor
+            copy={playerOutcomeCopy}
+            onChange={setPlayerOutcomeCopy}
+            disabled={isSaving}
+          />
+        </section>
+
         <section className="bg-white border border-slate-200 shadow-sm p-8 rounded-sm">
           <div className="mb-6 border-b border-slate-100 pb-4">
             <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">

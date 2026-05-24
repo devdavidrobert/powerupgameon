@@ -2,7 +2,16 @@
 
 import { useMemo, useEffect, useState } from "react";
 import { useChallengeProbe } from "@/features/challenge/presentation/ChallengeGate";
+import PlayerExitButton from "@/features/playerOutcome/presentation/PlayerExitButton";
+import {
+  normalizePlayerOutcomeCopy,
+  resolveExitButtonLabel,
+  resolvePlayerOutcomeCopy,
+  type ResolvedPlayerOutcomeCopy,
+} from "@/features/playerOutcome/domain/playerOutcomeCopy";
+import { getCampaignSlug } from "@/lib/campaign";
 import { prizeService } from "@/services/prizeService";
+import { settingsService } from "@/services/settingsService";
 import type { Prize } from "@/types/prize";
 import { useSpinWheel } from "../application/useSpinWheel";
 import { SPIN_SEGMENT_MISMATCH_MESSAGE } from "../domain/spinErrors";
@@ -16,6 +25,9 @@ export default function SpinWheel() {
   const [prizes, setPrizes] = useState<Prize[]>([]);
   const [loading, setLoading] = useState(true);
   const [configError, setConfigError] = useState("");
+  const [playerOutcomeCopy, setPlayerOutcomeCopy] = useState<ResolvedPlayerOutcomeCopy>(() =>
+    resolvePlayerOutcomeCopy(null)
+  );
 
   const {
     rotation,
@@ -33,6 +45,17 @@ export default function SpinWheel() {
 
   const { name, score, total } = display;
   const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
+
+  useEffect(() => {
+    const campaignSlug = getCampaignSlug();
+    if (!campaignSlug) return;
+
+    void settingsService.getPublic(campaignSlug).then((settings) => {
+      setPlayerOutcomeCopy(
+        resolvePlayerOutcomeCopy(normalizePlayerOutcomeCopy(settings.playerOutcomeCopy))
+      );
+    });
+  }, []);
 
   useEffect(() => {
     const unsub = prizeService.subscribe(
@@ -131,7 +154,7 @@ export default function SpinWheel() {
               const currentColor = SEGMENT_COLORS[colorIndex];
               const isLightBackground = currentColor === "#F59E0B" || currentColor === "#FFFFFF";
               const textColor = isLightBackground ? "text-slate-900" : "text-white";
-              const isEmoji = p.name === "So Close";
+              const isEmoji = p.name === "So Close" && !p.imageUrl;
 
               return (
                 <div
@@ -142,21 +165,31 @@ export default function SpinWheel() {
                     transformOrigin: "center center",
                   }}
                 >
-                  <div className="h-[50%] pt-8 flex justify-end pb-2">
-                    <span
-                      className={`
+                  <div className="h-[50%] pt-6 md:pt-8 flex justify-end pb-2">
+                    {p.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={p.imageUrl}
+                        alt={p.name}
+                        className="w-10 h-10 md:w-14 md:h-14 object-contain drop-shadow-sm"
+                        style={{ transform: `rotate(-${rotateAngle}deg)` }}
+                      />
+                    ) : (
+                      <span
+                        className={`
                             font-black uppercase tracking-wider whitespace-nowrap ${textColor}
                             ${isEmoji ? "text-3xl md:text-4xl leading-none" : "text-sm md:text-sm"}
                         `}
-                      style={{
-                        writingMode: "vertical-rl",
-                        textOrientation: isEmoji ? "upright" : "mixed",
-                        textShadow:
-                          isLightBackground || isEmoji ? "none" : "0 1px 2px rgba(0,0,0,0.5)",
-                      }}
-                    >
-                      {p.name}
-                    </span>
+                        style={{
+                          writingMode: "vertical-rl",
+                          textOrientation: isEmoji ? "upright" : "mixed",
+                          textShadow:
+                            isLightBackground || isEmoji ? "none" : "0 1px 2px rgba(0,0,0,0.5)",
+                        }}
+                      >
+                        {p.name}
+                      </span>
+                    )}
                   </div>
                 </div>
               );
@@ -189,31 +222,38 @@ export default function SpinWheel() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 p-4 backdrop-blur-sm">
           <div className="bg-white w-full max-w-sm rounded-2xl p-8 text-center shadow-2xl animate-fade-in">
             <h2 className="text-2xl font-black text-slate-900 uppercase mb-2">
-              {wonPrizeObj.isRealPrize ? "Congratulations!" : "So Close!"}
+              {wonPrizeObj.isRealPrize
+                ? playerOutcomeCopy.winTitle
+                : playerOutcomeCopy.consolationTitle}
             </h2>
 
             <div className="my-6 py-4 bg-slate-50 rounded-lg border border-slate-100">
               <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">
                 You Landed On
               </p>
+              {wonPrizeObj.imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={wonPrizeObj.imageUrl}
+                  alt={wonPrizeObj.name}
+                  className="h-24 w-24 object-contain mx-auto mb-2"
+                />
+              ) : null}
               <p className="text-3xl font-black text-blue-900 uppercase">{wonPrizeObj.name}</p>
             </div>
 
             <p className="text-sm text-slate-600 mb-8 font-medium leading-relaxed">
               {wonPrizeObj.isRealPrize
-                ? "Please screenshot this screen immediately and show it to our team to claim your prize!"
-                : "Thank you for your participation. Happy Holidays!"}
+                ? playerOutcomeCopy.winMessage
+                : playerOutcomeCopy.consolationMessage}
             </p>
 
-            <button
-              type="button"
-              onClick={() => {
-                window.location.href = "/";
-              }}
+            <PlayerExitButton
+              label={resolveExitButtonLabel(playerOutcomeCopy, "Back to Home")}
+              url={playerOutcomeCopy.exitButtonUrl || undefined}
+              fallbackHref="/"
               className="w-full bg-slate-900 text-white py-4 rounded-xl font-bold uppercase tracking-widest hover:bg-slate-800 transition-colors"
-            >
-              Back to Home
-            </button>
+            />
           </div>
         </div>
       )}

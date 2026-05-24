@@ -1,5 +1,8 @@
 "use client";
 
+import CampaignBrandLogos from "@/features/branding/presentation/CampaignBrandLogos";
+import type { BrandLogo } from "@/features/branding/domain/brandLogo";
+
 interface IdentityFormProps {
   firstName: string;
   setFirstName: (value: string) => void;
@@ -7,6 +10,7 @@ interface IdentityFormProps {
   setLastName: (value: string) => void;
   startQuiz: () => void;
   isLoading: boolean;
+  brandLogos: BrandLogo[];
 }
 
 export default function IdentityForm({
@@ -16,15 +20,16 @@ export default function IdentityForm({
   setLastName,
   startQuiz,
   isLoading,
+  brandLogos,
 }: IdentityFormProps) {
   return (
     <div className="h-full w-full flex flex-col items-center justify-start pt-24 pb-10 px-4 animate-fade-in overflow-hidden bg-slate-50/50">
       <div className="w-full max-w-[440px] flex flex-col gap-8">
         <div className="text-center flex flex-col items-center">
-          <img 
-            src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png" 
-            alt="Steam Energy" 
-            className="h-20 object-contain mb-6"
+          <CampaignBrandLogos
+            logos={brandLogos}
+            className="flex items-center justify-center gap-4 mb-6"
+            logoClassName="h-20 w-auto object-contain"
           />
           <div className="space-y-1">
             <h1 className="text-lg font-bold text-slate-900 tracking-tight uppercase border-b-2 border-yellow-400 pb-1 inline-block">

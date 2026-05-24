@@ -4,6 +4,8 @@
 
 import { api } from "@/lib/apiClient";
 import { adminCampaignApiPath, campaignApiPath } from "@/lib/campaign";
+import type { BrandLogo } from "@/features/branding/domain/brandLogo";
+import type { PlayerOutcomeCopy } from "@/features/playerOutcome/domain/playerOutcomeCopy";
 
 export type StaggerMode = "linear" | "stepped" | "immediate";
 export type GeoEnforcement = "reject" | "flag";
@@ -22,6 +24,8 @@ export interface GameSettings {
   staggerMode?: StaggerMode;
   staggerSchedule?: StaggerStep[] | null;
   geoEnforcement?: GeoEnforcement;
+  brandLogos?: BrandLogo[] | null;
+  playerOutcomeCopy?: PlayerOutcomeCopy | null;
 }
 
 interface ApiResponse<T> {
@@ -35,11 +39,17 @@ export const settingsService = {
     return res.data;
   },
 
-  async getPublic(campaignSlug?: string): Promise<Pick<GameSettings, "spinPassPercent">> {
+  async getPublic(
+    campaignSlug?: string
+  ): Promise<Pick<GameSettings, "spinPassPercent" | "brandLogos" | "playerOutcomeCopy">> {
     const res = await api.get<ApiResponse<GameSettings>>(
       campaignApiPath("/settings", campaignSlug)
     );
-    return { spinPassPercent: res.data?.spinPassPercent ?? 100 };
+    return {
+      spinPassPercent: res.data?.spinPassPercent ?? 100,
+      brandLogos: res.data?.brandLogos ?? [],
+      playerOutcomeCopy: res.data?.playerOutcomeCopy ?? {},
+    };
   },
 
   async update(data: {
@@ -49,6 +59,8 @@ export const settingsService = {
     staggerMode?: StaggerMode;
     staggerSchedule?: StaggerStep[] | null;
     geoEnforcement?: GeoEnforcement;
+    brandLogos?: BrandLogo[] | null;
+    playerOutcomeCopy?: PlayerOutcomeCopy | null;
   }): Promise<GameSettings> {
     const res = await api.put<ApiResponse<GameSettings>>(
       adminCampaignApiPath("/settings"),
