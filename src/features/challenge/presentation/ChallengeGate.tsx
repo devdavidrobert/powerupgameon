@@ -1,8 +1,15 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { ApiError } from "@/lib/apiClient";
-import { useChallengeWindow } from "../application/useChallengeWindow";
 import {
   parseChallengeStartTimeFromErrorData,
   statusFromApiErrorCode,
@@ -10,56 +17,82 @@ import {
 } from "../domain/challengeWindow";
 import ChallengeStatusScreen from "./ChallengeStatusScreen";
 
+const PROBE_SAFETY_MS = 10_000;
+
 type ChallengeWindowContextValue = {
   reportChallengeApiError: (error: unknown) => boolean;
+  reportChallengeReady: () => void;
+  reportChallengeProbeFailed: () => void;
 };
 
 const ChallengeWindowContext = createContext<ChallengeWindowContextValue>({
   reportChallengeApiError: () => false,
+  reportChallengeReady: () => {},
+  reportChallengeProbeFailed: () => {},
 });
 
 export function useChallengeApiError() {
   return useContext(ChallengeWindowContext).reportChallengeApiError;
 }
 
+function useChallengeProbeCallbacks() {
+  return useContext(ChallengeWindowContext);
+}
+
+export function useChallengeProbe() {
+  return useChallengeProbeCallbacks();
+}
+
 type ChallengeGateProps = {
-  campaignSlug?: string;
   children: ReactNode;
 };
 
-export default function ChallengeGate({ campaignSlug, children }: ChallengeGateProps) {
-  const window = useChallengeWindow(campaignSlug);
-  const [apiStatus, setApiStatus] = useState<ChallengeWindowStatus | null>(null);
-  const [apiStartTime, setApiStartTime] = useState<Date | null>(null);
+export default function ChallengeGate({ children }: ChallengeGateProps) {
+  const [status, setStatus] = useState<ChallengeWindowStatus>("loading");
+  const [startTime, setStartTime] = useState<Date | null>(null);
 
   const reportChallengeApiError = useCallback((error: unknown) => {
     if (!(error instanceof ApiError)) return false;
     const next = statusFromApiErrorCode(error.code);
     if (!next) return false;
-    setApiStatus(next);
+    setStatus(next);
     if (next === "not_started") {
       const start = parseChallengeStartTimeFromErrorData(error.data);
-      if (start) setApiStartTime(start);
+      if (start) setStartTime(start);
     }
     return true;
   }, []);
 
-  const status = apiStatus ?? window.status;
-  const isOpen = status === "open";
-  const startTime = apiStartTime ?? window.startTime;
+  const reportChallengeReady = useCallback(() => {
+    setStatus("open");
+  }, []);
+
+  const reportChallengeProbeFailed = useCallback(() => {
+    setStatus((current) => (current === "loading" ? "error" : current));
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setStatus((current) => (current === "loading" ? "error" : current));
+    }, PROBE_SAFETY_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   const contextValue = useMemo(
-    () => ({ reportChallengeApiError }),
-    [reportChallengeApiError]
+    () => ({ reportChallengeApiError, reportChallengeReady, reportChallengeProbeFailed }),
+    [reportChallengeApiError, reportChallengeReady, reportChallengeProbeFailed]
   );
 
-  if (!isOpen) {
+  if (status !== "loading" && status !== "open") {
     return <ChallengeStatusScreen status={status} startTime={startTime} />;
   }
 
   return (
     <ChallengeWindowContext.Provider value={contextValue}>
-      {children}
+      <div className={status === "loading" ? "hidden" : undefined} aria-hidden={status === "loading"}>
+        {children}
+      </div>
+      {status === "loading" && <ChallengeStatusScreen status="loading" />}
     </ChallengeWindowContext.Provider>
   );
 }

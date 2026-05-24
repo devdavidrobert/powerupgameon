@@ -1,13 +1,14 @@
 // src/hooks/useQuestions.ts
 import { useState, useEffect } from "react";
-import { useChallengeApiError } from "@/features/challenge/presentation/ChallengeGate";
+import { useChallengeProbe } from "@/features/challenge/presentation/ChallengeGate";
 import { questionService } from "@/services/questionService";
 import type { Question } from "@/types";
 
 export function useQuestions(campaignSlug?: string) {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
-  const reportChallengeApiError = useChallengeApiError();
+  const { reportChallengeApiError, reportChallengeReady, reportChallengeProbeFailed } =
+    useChallengeProbe();
 
   useEffect(() => {
     let cancelled = false;
@@ -21,10 +22,15 @@ export function useQuestions(campaignSlug?: string) {
     questionService
       .getAll(campaignSlug)
       .then((data) => {
-        if (!cancelled) setQuestions(data);
+        if (!cancelled) {
+          setQuestions(data);
+          reportChallengeReady();
+        }
       })
       .catch((err) => {
-        reportChallengeApiError(err);
+        if (!reportChallengeApiError(err)) {
+          reportChallengeProbeFailed();
+        }
         if (!cancelled) setQuestions([]);
       })
       .finally(() => {
@@ -38,7 +44,7 @@ export function useQuestions(campaignSlug?: string) {
       cancelled = true;
       clearTimeout(safetyTimer);
     };
-  }, [campaignSlug, reportChallengeApiError]);
+  }, [campaignSlug, reportChallengeApiError, reportChallengeReady, reportChallengeProbeFailed]);
 
   return { questions, loading };
 }

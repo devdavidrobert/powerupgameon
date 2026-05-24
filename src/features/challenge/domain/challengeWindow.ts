@@ -6,16 +6,6 @@ export function parseChallengeTime(value: number | string | null | undefined): D
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export function resolveChallengeWindowStatus(
-  startTime: Date | null,
-  endTime: Date | null,
-  now: Date
-): Exclude<ChallengeWindowStatus, "loading" | "error"> {
-  if (endTime && now > endTime) return "ended";
-  if (startTime && now < startTime) return "not_started";
-  return "open";
-}
-
 export function statusFromApiErrorCode(
   code: string | undefined
 ): Extract<ChallengeWindowStatus, "not_started" | "ended"> | null {

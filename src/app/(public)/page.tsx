@@ -18,7 +18,7 @@ type HomeProps = {
 
 export default function Home({ campaignSlug }: HomeProps = {}) {
   return (
-    <ChallengeGate campaignSlug={campaignSlug}>
+    <ChallengeGate>
       <ChallengePlay campaignSlug={campaignSlug} />
     </ChallengeGate>
   );
