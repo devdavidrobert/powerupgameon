@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/apiClient";
 import { getCampaignSlug } from "@/lib/campaign";
+import { clearSession } from "@/lib/session";
 import ConfettiEffect from "@/components/shared/ConfettiEffect";
 import { submissionService, type SpinResponseData } from "@/services/submissionService";
 import type { Prize } from "@/types/prize";
@@ -111,6 +112,7 @@ export function useSpinWheel(prizes: Prize[]): UseSpinWheelResult {
   const clearSessionKeys = useCallback(() => {
     sessionStorage.removeItem(SPIN_TOKEN_KEY);
     sessionStorage.removeItem(SPIN_DISPLAY_KEY);
+    clearSession();
   }, []);
 
   const finishDone = useCallback(

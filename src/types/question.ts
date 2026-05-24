@@ -1,14 +1,53 @@
 /**
- * Quiz questions as returned by the public API (no correctIndex).
+ * Quiz questions as returned by the public API (admin-only fields stripped).
  */
+export type QuestionType = "multiple_choice" | "true_false" | "rating" | "input";
+
+export type InputValueMode = "text" | "number" | "multiline" | "mixed";
+
+export interface InputRules {
+  valueMode: InputValueMode;
+  minLength?: number;
+  maxLength?: number;
+  min?: number;
+  max?: number;
+  placeholder?: string;
+}
+
+export interface RatingConfig {
+  min: number;
+  max: number;
+  minLabel?: string;
+  maxLabel?: string;
+}
+
 export interface Question {
   id?: string;
   text: string;
-  options: string[];
+  type?: QuestionType;
+  options?: string[];
+  inputRules?: InputRules;
+  rating?: RatingConfig;
   order: number;
 }
 
 /** Full question document (admin / Firestore). */
 export interface AdminQuestion extends Question {
-  correctIndex: number;
+  correctIndex?: number;
+  correctAnswer?: string;
+  correctRating?: number;
+}
+
+export type QuestionAnswerValue = number | string;
+
+export function questionTypeOf(q: Question): QuestionType {
+  return q.type ?? "multiple_choice";
+}
+
+export function defaultInputRules(): InputRules {
+  return { valueMode: "text", placeholder: "Your answer..." };
+}
+
+export function defaultRatingConfig(): RatingConfig {
+  return { min: 1, max: 5, minLabel: "Low", maxLabel: "High" };
 }

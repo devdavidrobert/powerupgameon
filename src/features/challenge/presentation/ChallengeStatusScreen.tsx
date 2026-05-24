@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { SteamLogo } from "@/components/SteamLogo";
 import type { ChallengeWindowStatus } from "../domain/challengeWindow";
 
 type ChallengeStatusScreenProps = {
@@ -89,13 +89,7 @@ export default function ChallengeStatusScreen({
       <div className="min-h-screen relative overflow-hidden bg-slate-50 flex items-center justify-center p-4">
         {background}
         <div className="relative z-10 w-full max-w-lg bg-white/80 backdrop-blur-md border border-slate-200 shadow-xl rounded-2xl p-10 text-center animate-fade-in">
-          <Image
-            src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png"
-            alt="Steam Energy"
-            width={768}
-            height={332}
-            className="h-20 w-auto object-contain mx-auto mb-8 grayscale opacity-70"
-          />
+          <SteamLogo className="h-20 w-auto object-contain mx-auto mb-8 grayscale opacity-70" />
           <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
             Challenge Closed
           </h1>
@@ -122,13 +116,7 @@ export default function ChallengeStatusScreen({
       <div className="min-h-screen relative overflow-hidden bg-slate-50 flex items-center justify-center p-4">
         {background}
         <div className="relative z-10 w-full max-w-lg bg-white/80 backdrop-blur-md border border-slate-200 shadow-xl rounded-2xl p-10 text-center animate-fade-in">
-          <Image
-            src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png"
-            alt="Steam Energy"
-            width={768}
-            height={332}
-            className="h-20 w-auto object-contain mx-auto mb-8"
-          />
+          <SteamLogo className="h-20 w-auto object-contain mx-auto mb-8" />
           <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
             Coming Soon
           </h1>
@@ -162,13 +150,7 @@ export default function ChallengeStatusScreen({
       <div className="min-h-screen relative overflow-hidden bg-slate-50 flex items-center justify-center p-4">
         {background}
         <div className="relative z-10 w-full max-w-lg bg-white/80 backdrop-blur-md border border-slate-200 shadow-xl rounded-2xl p-10 text-center animate-fade-in">
-          <Image
-            src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png"
-            alt="Steam Energy"
-            width={768}
-            height={332}
-            className="h-20 w-auto object-contain mx-auto mb-8"
-          />
+          <SteamLogo className="h-20 w-auto object-contain mx-auto mb-8" />
           <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
             Already Played
           </h1>

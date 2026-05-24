@@ -2,16 +2,19 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
+import { KenafricLogo } from "@/components/KenafricLogo";
 import IdentityForm from "@/components/home/IdentityForm";
 import QuizBoard from "@/components/home/QuizBoard";
 import StepperHeader from "@/components/home/StepperHeader";
 import { markChallengeCompleted, hasCompletedChallenge } from "../domain/challengeCompletion";
 import ChallengeGate, { useChallengeApiError } from "./ChallengeGate";
 import ChallengeStatusScreen from "./ChallengeStatusScreen";
+import { createEmptyAnswers } from "@/features/questions/domain/answers";
 import { useQuestions } from "@/hooks/useQuestions";
+import type { QuestionAnswerValue } from "@/types/question";
 import { useRegistration } from "@/services/registrationService";
 import { submissionService } from "@/services/submissionService";
+import { settingsService } from "@/services/settingsService";
 import { getSessionId, clearSession } from "@/lib/session";
 import { ApiError } from "@/lib/apiClient";
 
@@ -34,12 +37,14 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
   const [stage, setStage] = useState<"name" | "quiz">("name");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-  const [answers, setAnswers] = useState<number[]>([]);
+  const [answers, setAnswers] = useState<Array<QuestionAnswerValue | null>>([]);
   const { registerAndStart, isLoading: isRegistering } = useRegistration();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showLostModal, setShowLostModal] = useState(false);
   const [finalScore, setFinalScore] = useState(0);
+  const [spinPassPercent, setSpinPassPercent] = useState(100);
+  const [requiredSpinPercent, setRequiredSpinPercent] = useState(100);
   const [alreadyCompleted, setAlreadyCompleted] = useState(false);
   const [completionChecked, setCompletionChecked] = useState(false);
 
@@ -49,8 +54,14 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
   }, []);
 
   useEffect(() => {
+    void settingsService.getPublic(campaignSlug).then((s) => {
+      setSpinPassPercent(s.spinPassPercent ?? 100);
+    });
+  }, [campaignSlug]);
+
+  useEffect(() => {
     if (questions.length > 0) {
-      setAnswers(new Array(questions.length).fill(-1));
+      setAnswers(createEmptyAnswers(questions.length));
     }
   }, [questions]);
 
@@ -77,7 +88,7 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
   const goToSpin = async () => {
     if (isSubmitting) return;
 
-    if (answers.some((a) => a < 0)) {
+    if (answers.some((a) => a === null)) {
       alert("Please answer every question before finishing.");
       return;
     }
@@ -90,20 +101,20 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
 
     setIsSubmitting(true);
     try {
-      const sub = await submissionService.create({ answers });
+      const sub = await submissionService.create({
+        answers: answers as Array<number | string>,
+      });
 
+      const requiredPercent = sub.spinPassPercent ?? spinPassPercent;
+      setRequiredSpinPercent(requiredPercent);
       setFinalScore(sub.percentage);
       markChallengeCompleted();
       setAlreadyCompleted(true);
-      clearSession();
 
-      if (sub.percentage < 100) {
+      if (!sub.spinToken) {
+        clearSession();
         setShowLostModal(true);
       } else {
-        if (!sub.spinToken) {
-          alert("Could not start the wheel. Please try submitting again or contact support.");
-          return;
-        }
         sessionStorage.setItem("steam_spin_token", sub.spinToken);
         sessionStorage.setItem(
           "steam_spin_display",
@@ -113,6 +124,7 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
             total: sub.total,
           })
         );
+        // Keep steam_session_id until the spin finishes — wheel-prizes looks up registration by it.
         router.push("/spin");
       }
     } catch (err) {
@@ -161,13 +173,7 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
         </main>
 
         <footer className="py-6 text-center">
-          <Image
-            src="https://kenafricbev.com/assets/images/KENAFRIC%20BLACK%20LOGO.png"
-            alt="Kenafric"
-            width={200}
-            height={80}
-            className="h-10 w-auto mx-auto"
-          />
+          <KenafricLogo className="h-10 w-auto mx-auto" />
         </footer>
       </div>
 
@@ -188,8 +194,9 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
             </div>
             <h2 className="text-2xl font-black text-slate-900 mb-2">Game Over</h2>
             <p className="text-slate-500 font-medium mb-6">
-              You scored <span className="text-blue-900 font-bold">{finalScore}%</span>.
-              You need 100% to spin the wheel.
+              You scored <span className="text-blue-900 font-bold">{finalScore}%</span> on graded
+              questions. You need <span className="text-blue-900 font-bold">{requiredSpinPercent}%</span>{" "}
+              to spin the wheel.
             </p>
 
             <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 mb-8">

@@ -3,7 +3,7 @@
  */
 
 import { api } from "@/lib/apiClient";
-import { adminCampaignApiPath } from "@/lib/campaign";
+import { adminCampaignApiPath, campaignApiPath } from "@/lib/campaign";
 
 export type StaggerMode = "linear" | "stepped" | "immediate";
 export type GeoEnforcement = "reject" | "flag";
@@ -17,6 +17,8 @@ export interface GameSettings {
   challengeStartTime: number | string | null;
   challengeEndTime: number | string | null;
   updatedAt: number | string | null;
+  /** Minimum % of gradable questions correct to unlock the wheel (0–100). */
+  spinPassPercent?: number;
   staggerMode?: StaggerMode;
   staggerSchedule?: StaggerStep[] | null;
   geoEnforcement?: GeoEnforcement;
@@ -33,9 +35,17 @@ export const settingsService = {
     return res.data;
   },
 
+  async getPublic(campaignSlug?: string): Promise<Pick<GameSettings, "spinPassPercent">> {
+    const res = await api.get<ApiResponse<GameSettings>>(
+      campaignApiPath("/settings", campaignSlug)
+    );
+    return { spinPassPercent: res.data?.spinPassPercent ?? 100 };
+  },
+
   async update(data: {
     challengeStartTime?: number | null;
     challengeEndTime?: number | null;
+    spinPassPercent?: number;
     staggerMode?: StaggerMode;
     staggerSchedule?: StaggerStep[] | null;
     geoEnforcement?: GeoEnforcement;

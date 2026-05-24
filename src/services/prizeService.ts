@@ -4,6 +4,8 @@
 
 import { api } from "@/lib/apiClient";
 import { adminCampaignApiPath, campaignApiPath } from "@/lib/campaign";
+import { SPIN_TOKEN_KEY } from "@/features/spin/application/useSpinWheel";
+import { getSessionId } from "@/lib/session";
 import type { Prize } from "@/types";
 
 interface ApiResponse<T> {
@@ -14,6 +16,26 @@ interface ApiResponse<T> {
 export const prizeService = {
   async getAll(): Promise<Prize[]> {
     const res = await api.get<ApiResponse<Prize[]>>(campaignApiPath("/prizes"));
+    return res.data;
+  },
+
+  /** Prizes the player can actually win at their registered location (real + consolation). */
+  async getWheelPrizes(): Promise<Prize[]> {
+    const params = new URLSearchParams();
+    const sessionId = getSessionId();
+    if (sessionId) {
+      params.set("sessionId", sessionId);
+    } else {
+      const spinToken =
+        typeof window !== "undefined" ? sessionStorage.getItem(SPIN_TOKEN_KEY) : null;
+      if (!spinToken) {
+        throw new Error("Session expired. Please restart the challenge.");
+      }
+      params.set("spinToken", spinToken);
+    }
+    const res = await api.get<ApiResponse<Prize[]>>(
+      `${campaignApiPath("/spin/wheel-prizes")}?${params}`
+    );
     return res.data;
   },
 
@@ -51,7 +73,17 @@ export const prizeService = {
   ): () => void {
     let cancelled = false;
 
-    this.getAll()
+    const sessionId = getSessionId();
+    const hasSpinToken =
+      typeof window !== "undefined" && Boolean(sessionStorage.getItem(SPIN_TOKEN_KEY));
+    if (!sessionId && !hasSpinToken) {
+      onError?.(new Error("Session expired. Please restart the challenge."));
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    this.getWheelPrizes()
       .then((prizes) => {
         if (!cancelled) callback(prizes.sort((a, b) => a.order - b.order));
       })

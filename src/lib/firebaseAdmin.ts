@@ -1,6 +1,23 @@
 import { initializeApp, getApps, cert, type App } from "firebase-admin/app";
 import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
 
+/** Parse service account JSON from .env (supports quoted values and \\n in private_key). */
+export function parseServiceAccountJson(raw: string): Record<string, unknown> {
+  let value = raw.trim();
+  if (
+    (value.startsWith("'") && value.endsWith("'")) ||
+    (value.startsWith('"') && value.endsWith('"'))
+  ) {
+    value = value.slice(1, -1);
+  }
+  const parsed = JSON.parse(value) as Record<string, unknown>;
+  const key = parsed.private_key;
+  if (typeof key === "string" && key.includes("\\n")) {
+    parsed.private_key = key.replace(/\\n/g, "\n");
+  }
+  return parsed;
+}
+
 function getAdminApp(): App {
   const existing = getApps()[0];
   if (existing) return existing;
@@ -10,7 +27,7 @@ function getAdminApp(): App {
     throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON is not configured.");
   }
 
-  const serviceAccount = JSON.parse(json) as { project_id?: string };
+  const serviceAccount = parseServiceAccountJson(json) as { project_id?: string };
   const projectId =
     process.env.FIREBASE_PROJECT_ID ||
     process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||

@@ -15,7 +15,12 @@ test.describe("API ↔ UI contract", () => {
 
     for (const q of questions) {
       expect(q).not.toHaveProperty("correctIndex");
-      expect(q.options.length).toBeGreaterThan(0);
+      expect(q).not.toHaveProperty("correctAnswer");
+      expect(q).not.toHaveProperty("correctRating");
+      const type = (q as { type?: string }).type ?? "multiple_choice";
+      if (type === "multiple_choice" || type === "true_false") {
+        expect((q as { options?: string[] }).options?.length ?? 0).toBeGreaterThan(0);
+      }
     }
   });
 

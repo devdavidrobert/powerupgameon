@@ -4,6 +4,7 @@
 
 import { api } from "@/lib/apiClient";
 import { adminCampaignApiPath, campaignApiPath } from "@/lib/campaign";
+import { normalizeQuestionList } from "@/features/questions/domain/normalizeQuestion";
 import type { AdminQuestion, Question } from "@/types";
 
 interface ApiResponse<T> {
@@ -11,23 +12,43 @@ interface ApiResponse<T> {
   data: T;
 }
 
-function stripCorrectIndex(q: Question & { correctIndex?: number }): Question {
-  const { correctIndex: _removed, ...rest } = q;
+const ADMIN_FIELDS = ["correctIndex", "correctAnswer", "correctRating"] as const;
+
+function normalizeQuestionId(
+  q: AdminQuestion & Record<string, unknown>,
+  index: number
+): AdminQuestion {
+  const id =
+    q.id ??
+    (typeof q._firestore_id === "string" ? q._firestore_id : undefined) ??
+    (typeof q.__name__ === "string"
+      ? q.__name__.split("/").pop()
+      : undefined);
+  return id ? { ...q, id } : { ...q, id: `question-${q.order ?? index}` };
+}
+
+function stripAdminFields(q: Question & Record<string, unknown>): Question {
+  const rest = { ...q };
+  for (const key of ADMIN_FIELDS) {
+    delete rest[key];
+  }
   return rest as Question;
 }
 
 export const questionService = {
   async getAll(campaignSlug?: string): Promise<Question[]> {
     const path = campaignApiPath("/questions", campaignSlug);
-    const res = await api.get<ApiResponse<Array<Question & { correctIndex?: number }>>>(path);
-    return res.data.map(stripCorrectIndex);
+    const res = await api.get<ApiResponse<Array<Question & Record<string, unknown>>>>(path);
+    return normalizeQuestionList(
+      (res.data ?? []).map((q) => stripAdminFields(q) as Question)
+    );
   },
 
   async getById(id: string): Promise<Question> {
-    const res = await api.get<ApiResponse<Question & { correctIndex?: number }>>(
+    const res = await api.get<ApiResponse<Question & Record<string, unknown>>>(
       campaignApiPath(`/questions/${id}`)
     );
-    return stripCorrectIndex(res.data);
+    return stripAdminFields(res.data);
   },
 
   async getAllAdminFull(): Promise<AdminQuestion[]> {
@@ -35,15 +56,14 @@ export const questionService = {
       adminCampaignApiPath("/questions/admin/full"),
       true
     );
-    return res.data;
+    return normalizeQuestionList(
+      (res.data ?? []).map((q, i) =>
+        normalizeQuestionId(q as AdminQuestion & Record<string, unknown>, i)
+      )
+    );
   },
 
-  async create(data: {
-    text: string;
-    options: string[];
-    correctIndex: number;
-    order?: number;
-  }): Promise<AdminQuestion> {
+  async create(data: Partial<AdminQuestion> & Pick<AdminQuestion, "text">): Promise<AdminQuestion> {
     const res = await api.post<ApiResponse<AdminQuestion>>(
       adminCampaignApiPath("/questions"),
       data,

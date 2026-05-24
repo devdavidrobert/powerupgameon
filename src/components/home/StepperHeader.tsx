@@ -1,11 +1,11 @@
 "use client";
 
-import type { Question } from "@/types/question";
+import type { Question, QuestionAnswerValue } from "@/types/question";
 
 interface StepperHeaderProps {
   stage: "name" | "quiz";
   questions: Question[];
-  answers: number[];
+  answers: Array<QuestionAnswerValue | null>;
 }
 
 export default function StepperHeader({ stage, questions, answers }: StepperHeaderProps) {

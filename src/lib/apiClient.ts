@@ -136,8 +136,16 @@ export const api = {
   patch: <T>(endpoint: string, body: unknown, requiresAuth = false) =>
     request<T>(endpoint, { method: "PATCH", body, auth: requiresAuth }),
 
-  delete: <T>(endpoint: string, requiresAuth = false) =>
-    request<T>(endpoint, { method: "DELETE", auth: requiresAuth }),
+  delete: <T>(endpoint: string, authOrBody?: boolean | unknown, auth = false) => {
+    if (typeof authOrBody === "boolean") {
+      return request<T>(endpoint, { method: "DELETE", auth: authOrBody });
+    }
+    return request<T>(endpoint, {
+      method: "DELETE",
+      body: authOrBody,
+      auth,
+    });
+  },
 };
 
 export { ApiError };

@@ -38,4 +38,11 @@ export const inventoryService = {
     );
     return res.data;
   },
+
+  async remove(data: {
+    locationId: string;
+    prizeId: string;
+  }): Promise<void> {
+    await api.delete(adminCampaignApiPath("/inventory"), data, true);
+  },
 };

@@ -6,19 +6,39 @@ import { signOutAdmin } from "@/lib/adminSession";
 import { auth } from "@/lib/firebase";
 import { questionService } from "@/services/questionService";
 import type { AdminQuestion } from "@/types/question";
+import AdminQuestionForm, {
+  AdminQuestionSummary,
+  emptyFormState,
+  formStateToPayload,
+  questionToFormState,
+  type QuestionFormState,
+} from "@/features/questions/presentation/AdminQuestionForm";
+import { questionTypeOf } from "@/types/question";
+
+function canSubmitForm(state: QuestionFormState): boolean {
+  if (!state.text.trim()) return false;
+  switch (state.type) {
+    case "multiple_choice":
+      return (state.options ?? []).filter((o) => o.trim()).length >= 2;
+    case "true_false":
+      return true;
+    case "input":
+      return true;
+    case "rating":
+      return (state.rating?.max ?? 0) > (state.rating?.min ?? 0);
+    default:
+      return false;
+  }
+}
 
 export default function QuestionsPage() {
   const [user, setUser] = useState<User | null>(null);
   const [questions, setQuestions] = useState<AdminQuestion[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [newText, setNewText] = useState("");
-  const [newOptions, setNewOptions] = useState(["", "", "", ""]);
-  const [newCorrect, setNewCorrect] = useState(0);
+  const [newForm, setNewForm] = useState<QuestionFormState>(() => emptyFormState(1));
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editText, setEditText] = useState("");
-  const [editOptions, setEditOptions] = useState(["", "", "", ""]);
-  const [editCorrect, setEditCorrect] = useState(0);
+  const [editForm, setEditForm] = useState<QuestionFormState | null>(null);
 
   const loadQuestions = useCallback(async () => {
     try {
@@ -43,34 +63,25 @@ export default function QuestionsPage() {
   }, [user, loadQuestions]);
 
   const addQuestion = async () => {
-    if (!newText.trim() || newOptions.some((o) => !o.trim())) return;
+    if (!canSubmitForm(newForm)) return;
     await questionService.create({
-      text: newText,
-      options: newOptions.map((o) => o.trim()),
-      correctIndex: newCorrect,
+      ...formStateToPayload(newForm),
       order: questions.length + 1,
-    });
-    setNewText("");
-    setNewOptions(["", "", "", ""]);
-    setNewCorrect(0);
+    } as AdminQuestion);
+    setNewForm(emptyFormState(questions.length + 2));
     await loadQuestions();
   };
 
   const startEdit = (q: AdminQuestion) => {
     setEditingId(q.id!);
-    setEditText(q.text);
-    setEditOptions([...q.options]);
-    setEditCorrect(q.correctIndex || 0);
+    setEditForm(questionToFormState(q));
   };
 
   const saveEdit = async () => {
-    if (!editingId || !editText.trim() || editOptions.some((o) => !o.trim())) return;
-    await questionService.update(editingId, {
-      text: editText,
-      options: editOptions.map((o) => o.trim()),
-      correctIndex: editCorrect,
-    });
+    if (!editingId || !editForm || !canSubmitForm(editForm)) return;
+    await questionService.update(editingId, formStateToPayload(editForm));
     setEditingId(null);
+    setEditForm(null);
     await loadQuestions();
   };
 
@@ -138,58 +149,16 @@ export default function QuestionsPage() {
             Add New Question
           </h2>
 
-          <div className="space-y-6">
-            <div>
-              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">
-                Question Text
-              </label>
-              <input
-                placeholder="Enter question..."
-                value={newText}
-                onChange={(e) => setNewText(e.target.value)}
-                className="w-full p-4 bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-blue-900 transition-colors"
-              />
-            </div>
+          <AdminQuestionForm state={newForm} onChange={setNewForm} />
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {newOptions.map((opt, i) => (
-                <div
-                  key={i}
-                  className={`relative group ${newCorrect === i ? "ring-2 ring-green-500 ring-offset-2" : ""}`}
-                >
-                  <div className="absolute left-0 top-0 bottom-0 w-10 flex items-center justify-center border-r border-slate-200 bg-slate-100 text-slate-500 font-bold text-xs">
-                    {String.fromCharCode(65 + i)}
-                  </div>
-                  <input
-                    value={opt}
-                    onChange={(e) => {
-                      const arr = [...newOptions];
-                      arr[i] = e.target.value;
-                      setNewOptions(arr);
-                    }}
-                    placeholder={`Option ${i + 1}`}
-                    className="w-full pl-14 pr-4 py-3 bg-white border border-slate-200 text-sm focus:outline-none focus:border-blue-900 transition-colors"
-                  />
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                    <input
-                      type="radio"
-                      name="new-correct"
-                      checked={newCorrect === i}
-                      onChange={() => setNewCorrect(i)}
-                      className="w-4 h-4 text-blue-900 focus:ring-blue-900"
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <button
-              onClick={() => void addQuestion()}
-              className="bg-blue-900 text-white px-8 py-3 font-bold text-sm uppercase tracking-widest hover:bg-blue-800 transition-all shadow-lg shadow-blue-900/10"
-            >
-              Create Question
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={!canSubmitForm(newForm)}
+            onClick={() => void addQuestion()}
+            className="mt-6 bg-blue-900 text-white px-8 py-3 font-bold text-sm uppercase tracking-widest hover:bg-blue-800 transition-all shadow-lg shadow-blue-900/10 disabled:opacity-40"
+          >
+            Create Question
+          </button>
         </div>
 
         <div className="space-y-4">
@@ -199,50 +168,31 @@ export default function QuestionsPage() {
             </h3>
           </div>
           {questions.map((q, index) => (
-            <div key={q.id} className="bg-white border border-slate-200 p-6 hover:shadow-md transition-shadow">
-              {editingId === q.id ? (
+            <div
+              key={q.id ?? `question-${q.order ?? index}`}
+              className="bg-white border border-slate-200 p-6 hover:shadow-md transition-shadow"
+            >
+              {editingId === q.id && editForm ? (
                 <div className="space-y-6">
                   <span className="text-xs font-bold text-blue-900 bg-blue-50 px-2 py-1 uppercase tracking-widest">
                     Editing Question {index + 1}
                   </span>
-                  <input
-                    value={editText}
-                    onChange={(e) => setEditText(e.target.value)}
-                    className="w-full p-3 bg-slate-50 border border-slate-200 font-semibold text-slate-900 focus:outline-none focus:border-blue-900"
-                  />
-                  <div className="grid gap-3">
-                    {editOptions.map((opt, i) => (
-                      <div key={i} className="flex items-center gap-3">
-                        <span className="font-bold text-slate-400 w-6 text-center">
-                          {String.fromCharCode(65 + i)}
-                        </span>
-                        <input
-                          value={opt}
-                          onChange={(e) => {
-                            const arr = [...editOptions];
-                            arr[i] = e.target.value;
-                            setEditOptions(arr);
-                          }}
-                          className="flex-1 p-2 border border-slate-200 text-sm focus:outline-none focus:border-blue-900"
-                        />
-                        <input
-                          type="radio"
-                          name="edit-correct"
-                          checked={editCorrect === i}
-                          onChange={() => setEditCorrect(i)}
-                        />
-                      </div>
-                    ))}
-                  </div>
+                  <AdminQuestionForm state={editForm} onChange={setEditForm} />
                   <div className="flex gap-3 pt-2">
                     <button
+                      type="button"
+                      disabled={!canSubmitForm(editForm)}
                       onClick={() => void saveEdit()}
-                      className="bg-green-600 text-white px-6 py-2 text-xs font-bold uppercase tracking-wider hover:bg-green-700"
+                      className="bg-green-600 text-white px-6 py-2 text-xs font-bold uppercase tracking-wider hover:bg-green-700 disabled:opacity-40"
                     >
                       Save
                     </button>
                     <button
-                      onClick={() => setEditingId(null)}
+                      type="button"
+                      onClick={() => {
+                        setEditingId(null);
+                        setEditForm(null);
+                      }}
                       className="bg-slate-200 text-slate-600 px-6 py-2 text-xs font-bold uppercase tracking-wider hover:bg-slate-300"
                     >
                       Cancel
@@ -256,13 +206,23 @@ export default function QuestionsPage() {
                       <span className="text-2xl font-black text-slate-200">
                         {String(index + 1).padStart(2, "0")}
                       </span>
-                      <p className="text-lg font-bold text-slate-900">{q.text}</p>
+                      <div>
+                        <p className="text-lg font-bold text-slate-900">{q.text}</p>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">
+                          {questionTypeOf(q).replace("_", " ")}
+                        </p>
+                      </div>
                     </div>
                     <div className="flex gap-2 shrink-0">
-                      <button onClick={() => startEdit(q)} className="text-blue-600 hover:text-blue-800 p-2">
+                      <button
+                        type="button"
+                        onClick={() => startEdit(q)}
+                        className="text-blue-600 hover:text-blue-800 p-2"
+                      >
                         Edit
                       </button>
                       <button
+                        type="button"
                         onClick={() => void deleteQuestion(q.id!)}
                         className="text-red-400 hover:text-red-600 p-2"
                       >
@@ -270,23 +230,7 @@ export default function QuestionsPage() {
                       </button>
                     </div>
                   </div>
-                  <div className="pl-12 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2">
-                    {q.options.map((opt, i) => (
-                      <p
-                        key={i}
-                        className={`text-sm flex items-center gap-2 ${
-                          i === q.correctIndex ? "text-green-700 font-bold" : "text-slate-500"
-                        }`}
-                      >
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            i === q.correctIndex ? "bg-green-500" : "bg-slate-300"
-                          }`}
-                        ></span>
-                        {String.fromCharCode(65 + i)}. {opt}
-                      </p>
-                    ))}
-                  </div>
+                  <AdminQuestionSummary q={q} />
                 </div>
               )}
             </div>

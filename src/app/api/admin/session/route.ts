@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { FirebaseAuthError } from "firebase-admin/auth";
 import { assertAdminAccess } from "@/lib/adminAuth";
 import { createSessionFromIdToken, verifyFirebaseIdToken } from "@/lib/firebaseAdmin";
 
@@ -28,8 +29,14 @@ export async function POST(req: Request) {
     });
     return res;
   } catch (e: unknown) {
-    const code = e && typeof e === "object" && "code" in e ? String((e as { code?: string }).code) : "";
+    const code =
+      e instanceof FirebaseAuthError
+        ? e.code
+        : e && typeof e === "object" && "code" in e
+          ? String((e as { code?: string }).code)
+          : "";
     const message = e instanceof Error ? e.message : "Unknown error";
+    const isDev = process.env.NODE_ENV !== "production";
 
     if (code === "FORBIDDEN_ADMIN") {
       return NextResponse.json({ success: false, message: "Admin access required." }, { status: 403 });
@@ -38,7 +45,11 @@ export async function POST(req: Request) {
     // Firebase Admin uses auth/* codes for ID token validation failures.
     if (code.startsWith("auth/")) {
       return NextResponse.json(
-        { success: false, message: "Invalid token.", errorCode: code },
+        {
+          success: false,
+          message: isDev ? message : "Invalid or expired sign-in. Try again.",
+          errorCode: code,
+        },
         { status: 401 }
       );
     }
@@ -61,8 +72,11 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         success: false,
-        message: "Auth server misconfigured.",
+        message: isDev ? message : "Auth server misconfigured.",
         errorCode: code || configCode,
+        hint: isDev
+          ? "Check FIREBASE_SERVICE_ACCOUNT_JSON in .env and restart `npm run dev`. Admin login uses Next.js (port 3000), not the Rust API (port 4000)."
+          : undefined,
       },
       { status: 500 }
     );

@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { SteamLogo } from "@/components/SteamLogo";
 
 function LoginForm() {
   const router = useRouter();
@@ -29,11 +29,20 @@ function LoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ idToken }),
       });
+      const sessionBody = (await sessionRes.json().catch(() => ({}))) as {
+        message?: string;
+        errorCode?: string;
+        hint?: string;
+      };
+
       if (sessionRes.status === 403) {
-        throw new Error("Admin access required.");
+        throw new Error("Admin access required. Use an allowlisted email or Firebase admin claim.");
       }
       if (!sessionRes.ok) {
-        throw new Error("Session cookie could not be set.");
+        const detail = [sessionBody.message, sessionBody.errorCode, sessionBody.hint]
+          .filter(Boolean)
+          .join(" — ");
+        throw new Error(detail || "Session cookie could not be set.");
       }
       router.replace(returnTo.startsWith("/admin") ? returnTo : "/admin");
     } catch (err: unknown) {
@@ -48,14 +57,7 @@ function LoginForm() {
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 font-sans">
       <div className="w-full max-w-md bg-white p-8 md:p-12 border border-slate-200 shadow-sm">
         <div className="text-center mb-10">
-          <Image
-            src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png"
-            alt="Steam Energy"
-            width={768}
-            height={332}
-            className="h-16 w-auto mx-auto mb-6 object-contain"
-            priority
-          />
+          <SteamLogo className="h-16 w-auto mx-auto mb-6 object-contain" />
           <h1 className="text-sm font-bold text-slate-500 uppercase tracking-[0.2em] border-b border-slate-100 pb-4">
             Administrator Portal
           </h1>

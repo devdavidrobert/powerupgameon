@@ -1,14 +1,239 @@
 // src/app/admin/submissions/page.tsx
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { auth } from "@/lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { signOutAdmin } from "@/lib/adminSession";
 import { submissionService, type Submission } from "@/services/submissionService";
 import { prizeService } from "@/services/prizeService";
+import { inventoryService, type InventoryRow } from "@/services/inventoryService";
+import { locationService, type Location } from "@/services/locationService";
 import { raffleService, type RaffleWinner } from "@/services/raffleService";
+import type { Prize } from "@/types/prize";
+
+type PrizeDisplay =
+  | { kind: "pending"; label: string }
+  | { kind: "none"; label: string }
+  | { kind: "real"; label: string }
+  | { kind: "consolation"; label: string }
+  | { kind: "unknown"; label: string };
+
+function prizeDisplayForSubmission(
+  sub: { prize: string; prizeId?: string; isRealPrize?: boolean },
+  prizesById: Map<string, Prize>,
+  prizesByName: Map<string, Prize>
+): PrizeDisplay {
+  const raw = sub.prize?.trim() ?? "";
+  if (raw === "pending") return { kind: "pending", label: "Pending spin" };
+  if (raw === "Nothing") return { kind: "none", label: "No prize (did not qualify)" };
+
+  const fromCatalog =
+    (sub.prizeId ? prizesById.get(sub.prizeId) : undefined) ??
+    (raw ? prizesByName.get(raw) : undefined);
+
+  const label = raw || fromCatalog?.name || "—";
+  if (sub.isRealPrize === false || fromCatalog?.isRealPrize === false) {
+    return { kind: "consolation", label };
+  }
+  if (sub.isRealPrize === true || fromCatalog?.isRealPrize === true || raw) {
+    return { kind: "real", label };
+  }
+  return { kind: "unknown", label };
+}
+
+type PrizeInventorySummary = {
+  prizeId: string;
+  prizeName: string;
+  totalQuantity: number;
+  awardedCount: number;
+  releasableNow: number;
+  remaining: number;
+  slotCount: number;
+};
+
+function aggregateInventoryByPrizeId(rows: InventoryRow[]): Record<string, PrizeInventorySummary> {
+  const out: Record<string, PrizeInventorySummary> = {};
+  for (const row of rows) {
+    const cur = out[row.prizeId] ?? {
+      prizeId: row.prizeId,
+      prizeName: row.prizeName,
+      totalQuantity: 0,
+      awardedCount: 0,
+      releasableNow: 0,
+      remaining: 0,
+      slotCount: 0,
+    };
+    cur.totalQuantity += row.totalQuantity;
+    cur.awardedCount += row.awardedCount;
+    cur.releasableNow += row.releasableNow;
+    cur.remaining += row.remaining;
+    cur.slotCount += 1;
+    cur.prizeName = row.prizeName;
+    out[row.prizeId] = cur;
+  }
+  return out;
+}
+
+function countRealWinsByPrizeId(
+  submissions: Submission[],
+  prizesById: Map<string, Prize>,
+  prizesByName: Map<string, Prize>
+): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const sub of submissions) {
+    const display = prizeDisplayForSubmission(sub, prizesById, prizesByName);
+    if (display.kind !== "real") continue;
+    const prizeId = sub.prizeId ?? prizesByName.get(display.label)?.id;
+    if (!prizeId) continue;
+    counts[prizeId] = (counts[prizeId] ?? 0) + 1;
+  }
+  return counts;
+}
+
+type PrizeInventoryCard = {
+  prizeId: string;
+  prizeName: string;
+  awarded: number;
+  cap: number;
+  remaining: number;
+  configured: boolean;
+  usesStagger: boolean;
+  totalQuantity: number;
+  isMaxed: boolean;
+};
+
+function buildPrizeInventoryCards(
+  realPrizes: Prize[],
+  inventoryRows: InventoryRow[],
+  submissions: Submission[],
+  allPrizes: Prize[],
+  locationId?: string
+): PrizeInventoryCard[] {
+  const scopedInventory = locationId
+    ? inventoryRows.filter((r) => r.locationId === locationId)
+    : inventoryRows;
+  const scopedSubmissions = locationId
+    ? submissions.filter((s) => s.locationId === locationId)
+    : submissions;
+
+  const inventoryByPrizeId = aggregateInventoryByPrizeId(scopedInventory);
+  const prizesById = new Map(allPrizes.filter((p) => p.id).map((p) => [p.id, p]));
+  const prizesByName = new Map(allPrizes.map((p) => [p.name, p]));
+  const winsByPrizeId = countRealWinsByPrizeId(
+    scopedSubmissions,
+    prizesById,
+    prizesByName
+  );
+
+  return realPrizes.map((prize) => {
+    const inv = inventoryByPrizeId[prize.id];
+    const winsFromSubmissions = winsByPrizeId[prize.id] ?? 0;
+    const awarded = Math.max(inv?.awardedCount ?? 0, winsFromSubmissions);
+    const configured = (inv?.slotCount ?? 0) > 0;
+    const releasable = inv?.releasableNow ?? 0;
+    const totalQuantity = inv?.totalQuantity ?? 0;
+    const cap = configured ? (releasable > 0 ? releasable : totalQuantity) : 0;
+    const remaining = configured ? Math.max(0, cap - awarded) : 0;
+    const usesStagger = configured && releasable > 0 && releasable < totalQuantity;
+    const isMaxed = configured && cap > 0 && remaining <= 0;
+
+    return {
+      prizeId: prize.id,
+      prizeName: prize.name,
+      awarded,
+      cap,
+      remaining,
+      configured,
+      usesStagger,
+      totalQuantity,
+      isMaxed,
+    };
+  });
+}
+
+function isRealPrizeCatalogEntry(p: Prize): boolean {
+  return p.isRealPrize !== false;
+}
+
+function PrizeInventoryCardGrid({ cards }: { cards: PrizeInventoryCard[] }) {
+  if (cards.length === 0) return null;
+
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+      {cards.map((card) => {
+        const {
+          prizeId,
+          prizeName,
+          awarded,
+          cap,
+          remaining,
+          configured,
+          usesStagger,
+          totalQuantity,
+          isMaxed,
+        } = card;
+
+        return (
+          <div
+            key={prizeId}
+            className={`p-4 rounded-sm border ${
+              isMaxed
+                ? "bg-red-50 border-red-100"
+                : configured
+                  ? "bg-green-50 border-green-100"
+                  : "bg-slate-50 border-slate-200"
+            } transition-all`}
+          >
+            <div
+              className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1 truncate"
+              title={prizeName}
+            >
+              {prizeName}
+            </div>
+            <div className="flex items-baseline gap-1">
+              <span
+                className={`text-2xl font-black ${
+                  isMaxed
+                    ? "text-red-600"
+                    : configured
+                      ? "text-green-700"
+                      : "text-slate-600"
+                }`}
+              >
+                {awarded}
+              </span>
+              <span className="text-xs font-bold text-slate-400">
+                / {configured ? cap : "—"}
+              </span>
+            </div>
+            {configured && (
+              <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider mt-1 block">
+                {remaining} left
+              </span>
+            )}
+            {usesStagger && (
+              <span className="text-[10px] text-blue-600 font-bold uppercase tracking-wider mt-0.5 block">
+                {totalQuantity} total (staggered)
+              </span>
+            )}
+            {isMaxed && (
+              <span className="text-[10px] text-red-500 font-bold uppercase tracking-wider mt-1 block">
+                Max Reached
+              </span>
+            )}
+            {!configured && (
+              <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider mt-1 block">
+                No inventory slots
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function SubmissionsPage() {
   const router = useRouter();
@@ -20,8 +245,11 @@ export default function SubmissionsPage() {
   const [showRaffle, setShowRaffle] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
 
-  const [realPrizeNames, setRealPrizeNames] = useState<Set<string>>(new Set());
+  const [inventoryRows, setInventoryRows] = useState<InventoryRow[]>([]);
   const [filterRealOnly, setFilterRealOnly] = useState(false);
+  const [filterLocationId, setFilterLocationId] = useState<string>("all");
+  const [locations, setLocations] = useState<Location[]>([]);
+  const [allPrizes, setAllPrizes] = useState<Prize[]>([]);
 
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
 
@@ -40,6 +268,15 @@ export default function SubmissionsPage() {
     return unsubAuth;
   }, []);
 
+  const loadInventory = useCallback(async () => {
+    try {
+      const rows = await inventoryService.list();
+      setInventoryRows(rows);
+    } catch (e) {
+      console.error("Error fetching inventory for KPI", e);
+    }
+  }, []);
+
   const loadAllSubmissions = useCallback(async () => {
     setListLoading(true);
     const acc: Submission[] = [];
@@ -51,13 +288,14 @@ export default function SubmissionsPage() {
         cursor = page.hasMore && page.nextCursor ? page.nextCursor : undefined;
       } while (cursor);
       setSubmissions(acc);
+      await loadInventory();
     } catch (e) {
       console.error(e);
       alert("Failed to load submissions.");
     } finally {
       setListLoading(false);
     }
-  }, []);
+  }, [loadInventory]);
 
   useEffect(() => {
     if (!user) return;
@@ -69,17 +307,52 @@ export default function SubmissionsPage() {
     const loadPrizes = async () => {
       try {
         const prizes = await prizeService.getAllAdmin();
-        const realSet = new Set<string>();
-        prizes.forEach((p) => {
-          if (p.isRealPrize === true) realSet.add(p.name);
-        });
-        setRealPrizeNames(realSet);
+        setAllPrizes(prizes);
       } catch (e) {
         console.error("Error fetching prizes for filter", e);
       }
     };
     loadPrizes();
   }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    locationService
+      .list()
+      .then(setLocations)
+      .catch((e) => console.error("Error fetching locations", e));
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    loadInventory();
+  }, [user, loadInventory]);
+
+  const realPrizesForKpi = useMemo(
+    () =>
+      allPrizes
+        .filter((p) => p.id && isRealPrizeCatalogEntry(p))
+        .sort((a, b) => a.order - b.order),
+    [allPrizes]
+  );
+
+  const prizeInventoryCards = useMemo(() => {
+    const locationId =
+      filterLocationId === "all" ? undefined : filterLocationId;
+    return buildPrizeInventoryCards(
+      realPrizesForKpi,
+      inventoryRows,
+      submissions,
+      allPrizes,
+      locationId
+    );
+  }, [
+    realPrizesForKpi,
+    inventoryRows,
+    submissions,
+    allPrizes,
+    filterLocationId,
+  ]);
 
   const formatSubmitted = (sub: Submission) => {
     if (!sub.submittedAt) return { d: "", t: "" };
@@ -96,22 +369,42 @@ export default function SubmissionsPage() {
       "Total",
       "Percentage",
       "Prize",
+      "Prize Type",
       "Geo Status",
-      "Location ID",
+      "Location",
       "Date",
       "Time",
     ];
+    const prizesById = new Map(allPrizes.filter((p) => p.id).map((p) => [p.id, p]));
+    const prizesByName = new Map(allPrizes.map((p) => [p.name, p]));
     const rows = data.map((sub) => {
       const { d, t } = formatSubmitted(sub);
+      const prize = prizeDisplayForSubmission(sub, prizesById, prizesByName);
+      const prizeType =
+        prize.kind === "real"
+          ? "Real"
+          : prize.kind === "consolation"
+            ? "Consolation"
+            : prize.kind === "pending"
+              ? "Pending"
+              : prize.kind === "none"
+                ? "None"
+                : "";
+      const locationLabel =
+        sub.locationName ||
+        locations.find((l) => l.id === sub.locationId)?.name ||
+        sub.locationId ||
+        "";
       return [
         sub.id,
         `"${sub.fullName}"`,
         sub.score,
         sub.total,
         `${sub.percentage}%`,
-        sub.prize,
+        prize.label,
+        prizeType,
         sub.geoStatus || "",
-        sub.locationId || "",
+        `"${locationLabel}"`,
         d,
         t,
       ];
@@ -192,19 +485,28 @@ export default function SubmissionsPage() {
     router.push("/admin/winners");
   };
 
-  // --- DERIVED STATE: Filtered Submissions ---
-  const displayedSubmissions = filterRealOnly 
-    ? submissions.filter(s => realPrizeNames.has(s.prize))
-    : submissions;
+  const prizesById = new Map(allPrizes.filter((p) => p.id).map((p) => [p.id, p]));
+  const prizesByName = new Map(allPrizes.map((p) => [p.name, p]));
 
-  // --- DERIVED STATE: KPI Logic ---
-  // Calculate counts for each Real Prize
-  const prizeCounts: Record<string, number> = {};
-  submissions.forEach(sub => {
-    if (realPrizeNames.has(sub.prize)) {
-        prizeCounts[sub.prize] = (prizeCounts[sub.prize] || 0) + 1;
-    }
-  });
+  const locationNameFor = (sub: Submission) =>
+    sub.locationName ||
+    locations.find((l) => l.id === sub.locationId)?.name ||
+    sub.locationId ||
+    "—";
+
+  // --- DERIVED STATE: Filtered Submissions ---
+  let displayedSubmissions = submissions;
+  if (filterRealOnly) {
+    displayedSubmissions = displayedSubmissions.filter((s) => {
+      const display = prizeDisplayForSubmission(s, prizesById, prizesByName);
+      return display.kind === "real";
+    });
+  }
+  if (filterLocationId !== "all") {
+    displayedSubmissions = displayedSubmissions.filter(
+      (s) => s.locationId === filterLocationId
+    );
+  }
 
   if (loading) {
     return (
@@ -327,32 +629,12 @@ export default function SubmissionsPage() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
         
         {/* --- REAL PRIZE KPI CARD --- */}
-        {realPrizeNames.size > 0 && (
+        {prizeInventoryCards.length > 0 && (
             <div className="bg-white border border-slate-200 shadow-sm p-6 mb-8 rounded-sm">
                 <h3 className="text-sm font-black text-slate-900 uppercase tracking-widest mb-4 flex items-center gap-2">
                     <span className="text-xl">🏆</span> Prize Inventory
                 </h3>
-                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
-                    {Array.from(realPrizeNames).map((prizeName) => {
-                        const count = prizeCounts[prizeName] || 0;
-                        const isMaxed = count >= 5; // Hardcoded limit for visual warning
-                        
-                        return (
-                            <div key={prizeName} className={`p-4 rounded-sm border ${isMaxed ? 'bg-red-50 border-red-100' : 'bg-green-50 border-green-100'} transition-all`}>
-                                <div className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1 truncate" title={prizeName}>
-                                    {prizeName}
-                                </div>
-                                <div className="flex items-baseline gap-1">
-                                    <span className={`text-2xl font-black ${isMaxed ? 'text-red-600' : 'text-green-700'}`}>
-                                        {count}
-                                    </span>
-                                    <span className="text-xs font-bold text-slate-400">/ 5</span>
-                                </div>
-                                {isMaxed && <span className="text-[10px] text-red-500 font-bold uppercase tracking-wider mt-1 block">Max Reached</span>}
-                            </div>
-                        );
-                    })}
-                </div>
+                <PrizeInventoryCardGrid cards={prizeInventoryCards} />
             </div>
         )}
 
@@ -404,6 +686,25 @@ export default function SubmissionsPage() {
                 )}
                 {filterRealOnly ? "Showing Winners" : "Filter Winners"}
             </button>
+
+            <div className="flex items-center gap-2">
+              <label htmlFor="location-filter" className="sr-only">
+                Filter by location
+              </label>
+              <select
+                id="location-filter"
+                value={filterLocationId}
+                onChange={(e) => setFilterLocationId(e.target.value)}
+                className="px-4 py-3 font-bold text-xs uppercase tracking-widest border border-slate-200 bg-white text-slate-600 focus:outline-none focus:border-blue-900 min-w-[10rem]"
+              >
+                <option value="all">All locations</option>
+                {locations.map((loc) => (
+                  <option key={loc.id} value={loc.id}>
+                    {loc.name}
+                  </option>
+                ))}
+              </select>
+            </div>
         </div>
 
         {/* --- RAFFLE / WINNER SELECTION TOOLS --- */}
@@ -513,7 +814,7 @@ export default function SubmissionsPage() {
                         <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest text-center">Score</th>
                         <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Prize Won</th>
                         <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Geo Status</th>
-                        <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Location ID</th>
+                        <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Location</th>
                         <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest text-right">Timestamp</th>
                         {showDelete && (
                             <th className="px-6 py-4 text-[10px] font-bold text-red-500 uppercase tracking-widest text-right">Delete</th>
@@ -541,24 +842,62 @@ export default function SubmissionsPage() {
                             </div>
                         </td>
                         <td className="px-6 py-4">
-                            <span className={`
-                                inline-block px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider
-                                ${realPrizeNames.has(sub.prize) 
-                                    ? 'bg-green-100 text-green-800 border border-green-200 shadow-sm' 
-                                    : 'bg-slate-100 text-slate-400'
-                                }
-                            `}>
-                                {sub.prize || "—"}
-                                {realPrizeNames.has(sub.prize) && " 🏆"}
-                            </span>
+                            {(() => {
+                              const prize = prizeDisplayForSubmission(
+                                sub,
+                                prizesById,
+                                prizesByName
+                              );
+                              const badgeClass =
+                                prize.kind === "real"
+                                  ? "bg-green-100 text-green-800 border-green-200"
+                                  : prize.kind === "consolation"
+                                    ? "bg-amber-50 text-amber-900 border-amber-200"
+                                    : prize.kind === "pending"
+                                      ? "bg-blue-50 text-blue-800 border-blue-200"
+                                      : prize.kind === "none"
+                                        ? "bg-slate-100 text-slate-500 border-slate-200"
+                                        : "bg-slate-100 text-slate-600 border-slate-200";
+                              const typeLabel =
+                                prize.kind === "real"
+                                  ? "Real"
+                                  : prize.kind === "consolation"
+                                    ? "Consolation"
+                                    : prize.kind === "pending"
+                                      ? "Pending"
+                                      : prize.kind === "none"
+                                        ? "No prize"
+                                        : null;
+                              return (
+                                <div className="flex flex-col gap-1 items-start">
+                                  <span
+                                    className={`inline-block px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${badgeClass}`}
+                                    title={sub.prize}
+                                  >
+                                    {prize.label}
+                                    {prize.kind === "real" && " 🏆"}
+                                  </span>
+                                  {typeLabel && (
+                                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+                                      {typeLabel}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })()}
                         </td>
                         <td className="px-6 py-4">
                             <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
                                 {sub.geoStatus || "unknown"}
                             </span>
                         </td>
-                        <td className="px-6 py-4 text-xs font-mono text-slate-500">
-                            {sub.locationId || "—"}
+                        <td className="px-6 py-4 text-sm text-slate-700">
+                            <span className="font-medium">{locationNameFor(sub)}</span>
+                            {sub.locationId && sub.locationName && (
+                              <span className="block text-[10px] font-mono text-slate-400 mt-0.5">
+                                {sub.locationId}
+                              </span>
+                            )}
                         </td>
                         <td className="px-6 py-4 text-right">
                             <div className="flex flex-col items-end">

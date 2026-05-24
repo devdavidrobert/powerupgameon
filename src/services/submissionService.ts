@@ -12,12 +12,17 @@ export interface Submission {
   score: number;
   total: number;
   percentage: number;
+  spinPassPercent?: number;
+  questionCount?: number;
   prize: string;
+  prizeId?: string;
+  isRealPrize?: boolean;
   status: string;
   spinToken?: string;
   submittedAt?: string;
   geoStatus?: string;
   locationId?: string | null;
+  locationName?: string;
   sessionId?: string;
 }
 
@@ -40,7 +45,7 @@ export interface SpinResponseData {
 }
 
 export const submissionService = {
-  async create(data: { answers: number[] }): Promise<Submission> {
+  async create(data: { answers: Array<number | string> }): Promise<Submission> {
     const sessionId = getSessionId();
     if (!sessionId) throw new Error("Session expired. Please restart.");
 

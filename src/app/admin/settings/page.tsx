@@ -34,6 +34,7 @@ export default function SettingsPage() {
   const [geoEnforcement, setGeoEnforcement] = useState<GeoEnforcement>("reject");
   const [staggerMode, setStaggerMode] = useState<StaggerMode>("linear");
   const [staggerRows, setStaggerRows] = useState<Array<{ releaseAt: string; releasePercent: string }>>([]);
+  const [spinPassPercent, setSpinPassPercent] = useState("100");
   const [isSaving, setIsSaving] = useState(false);
 
   const fetchSettings = useCallback(async () => {
@@ -43,6 +44,7 @@ export default function SettingsPage() {
       setEndTime(toDatetimeLocalValue(data.challengeEndTime));
       setGeoEnforcement(data.geoEnforcement ?? "reject");
       setStaggerMode(data.staggerMode ?? "linear");
+      setSpinPassPercent(String(data.spinPassPercent ?? 100));
       setStaggerRows(
         (data.staggerSchedule ?? []).map((step) => ({
           releaseAt: toDatetimeLocalValue(step.releaseAt),
@@ -71,6 +73,12 @@ export default function SettingsPage() {
 
     if (startMs !== null && endMs !== null && endMs <= startMs) {
       alert("End time must be after start time.");
+      return;
+    }
+
+    const spinPass = Number(spinPassPercent);
+    if (Number.isNaN(spinPass) || spinPass < 0 || spinPass > 100) {
+      alert("Spin pass score must be between 0 and 100.");
       return;
     }
 
@@ -106,6 +114,7 @@ export default function SettingsPage() {
       await settingsService.update({
         challengeStartTime: startMs,
         challengeEndTime: endMs,
+        spinPassPercent: spinPass,
         geoEnforcement,
         staggerMode,
         staggerSchedule,
@@ -183,6 +192,31 @@ export default function SettingsPage() {
       </header>
 
       <main className="max-w-3xl mx-auto px-6 py-10 pb-28 space-y-6">
+        <section className="bg-white border border-slate-200 shadow-sm p-8 rounded-sm">
+          <div className="mb-6 border-b border-slate-100 pb-4">
+            <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
+              🎯 Spin requirement
+            </h2>
+            <p className="text-slate-500 text-xs font-medium mt-1">
+              Minimum score on gradable questions (multiple choice, true/false, and any question with
+              a set correct answer). Open input and rating questions do not affect this score.
+            </p>
+          </div>
+          <div className="mb-8">
+            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">
+              Required score (%)
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={spinPassPercent}
+              onChange={(e) => setSpinPassPercent(e.target.value)}
+              className="w-full max-w-xs bg-slate-50 border border-slate-200 p-4 text-slate-900 font-bold focus:outline-none focus:border-blue-900 rounded-sm"
+            />
+          </div>
+        </section>
+
         <section className="bg-white border border-slate-200 shadow-sm p-8 rounded-sm">
           <div className="mb-6 border-b border-slate-100 pb-4">
             <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">

@@ -56,8 +56,7 @@ export const getSessionId = (): string => {
 
 /**
  * Explicitly clear the session from storage.
- * Call this after a successful submission so the token cannot be reused
- * even if the tab remains open.
+ * Call after the spin flow completes (or when the player did not qualify to spin).
  */
 export const clearSession = (): void => {
   if (typeof window === "undefined") return;
