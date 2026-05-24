@@ -16,6 +16,10 @@ export default function InventoryAdminPage() {
   const [locationId, setLocationId] = useState("");
   const [prizeId, setPrizeId] = useState("");
   const [totalQuantity, setTotalQuantity] = useState(5);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const canSave = Boolean(locationId && prizeId && locations.length > 0 && prizes.length > 0);
 
   const refresh = useCallback(async () => {
     const [inv, locs, prizeList] = await Promise.all([
@@ -36,8 +40,21 @@ export default function InventoryAdminPage() {
   }, [user, refresh]);
 
   const handleSave = async () => {
-    await inventoryService.upsert({ locationId, prizeId, totalQuantity });
-    await refresh();
+    if (!canSave) {
+      setError("Select a location and prize before saving inventory.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    try {
+      await inventoryService.upsert({ locationId, prizeId, totalQuantity });
+      await refresh();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to save inventory slot.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (loading) {
@@ -67,28 +84,48 @@ export default function InventoryAdminPage() {
 
         <div className="bg-white border border-slate-200 p-6 space-y-4">
           <h2 className="font-bold text-slate-800">Configure slot</h2>
+          {(locations.length === 0 || prizes.length === 0) && (
+            <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2">
+              {locations.length === 0
+                ? "Add at least one geo location before configuring inventory."
+                : "Add at least one prize before configuring inventory."}
+            </p>
+          )}
+          {error && (
+            <p className="text-sm text-red-600 bg-red-50 border border-red-200 px-3 py-2">{error}</p>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <select
               value={locationId}
               onChange={(e) => setLocationId(e.target.value)}
               className="border border-slate-200 px-3 py-2"
+              disabled={locations.length === 0}
             >
-              {locations.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
+              {locations.length === 0 ? (
+                <option value="">No locations</option>
+              ) : (
+                locations.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))
+              )}
             </select>
             <select
               value={prizeId}
               onChange={(e) => setPrizeId(e.target.value)}
               className="border border-slate-200 px-3 py-2"
+              disabled={prizes.length === 0}
             >
-              {prizes.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
+              {prizes.length === 0 ? (
+                <option value="">No prizes</option>
+              ) : (
+                prizes.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))
+              )}
             </select>
             <input
               type="number"
@@ -100,9 +137,10 @@ export default function InventoryAdminPage() {
             <button
               type="button"
               onClick={handleSave}
-              className="bg-blue-900 text-white font-bold py-2 px-4 uppercase text-xs tracking-wider"
+              disabled={!canSave || saving}
+              className="bg-blue-900 text-white font-bold py-2 px-4 uppercase text-xs tracking-wider disabled:opacity-50"
             >
-              Save slot
+              {saving ? "Saving..." : "Save slot"}
             </button>
           </div>
         </div>
