@@ -1,0 +1,202 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
+import IdentityForm from "@/components/home/IdentityForm";
+import QuizBoard from "@/components/home/QuizBoard";
+import StepperHeader from "@/components/home/StepperHeader";
+import { markChallengeCompleted, hasCompletedChallenge } from "../domain/challengeCompletion";
+import ChallengeGate, { useChallengeApiError } from "./ChallengeGate";
+import ChallengeStatusScreen from "./ChallengeStatusScreen";
+import { useQuestions } from "@/hooks/useQuestions";
+import { useRegistration } from "@/services/registrationService";
+import { submissionService } from "@/services/submissionService";
+import { getSessionId, clearSession } from "@/lib/session";
+
+type ChallengeHomeProps = {
+  campaignSlug: string;
+};
+
+export default function ChallengeHome({ campaignSlug }: ChallengeHomeProps) {
+  return (
+    <ChallengeGate campaignSlug={campaignSlug}>
+      <ChallengePlay campaignSlug={campaignSlug} />
+    </ChallengeGate>
+  );
+}
+
+function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
+  const router = useRouter();
+  const reportChallengeApiError = useChallengeApiError();
+  const { questions, loading: loadingQuestions } = useQuestions(campaignSlug);
+  const [stage, setStage] = useState<"name" | "quiz">("name");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [answers, setAnswers] = useState<number[]>([]);
+  const { registerAndStart, isLoading: isRegistering } = useRegistration();
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showLostModal, setShowLostModal] = useState(false);
+  const [finalScore, setFinalScore] = useState(0);
+  const [alreadyCompleted, setAlreadyCompleted] = useState(() => hasCompletedChallenge());
+
+  useEffect(() => {
+    if (questions.length > 0) {
+      setAnswers(new Array(questions.length).fill(-1));
+    }
+  }, [questions]);
+
+  if (alreadyCompleted && !showLostModal) {
+    return <ChallengeStatusScreen status="already_completed" />;
+  }
+
+  const startQuiz = async () => {
+    const success = await registerAndStart(firstName, lastName);
+    if (success) setStage("quiz");
+  };
+
+  const goToSpin = async () => {
+    if (isSubmitting) return;
+
+    if (answers.some((a) => a < 0)) {
+      alert("Please answer every question before finishing.");
+      return;
+    }
+
+    const sessionId = getSessionId();
+    if (!sessionId) {
+      alert("Session expired. Please refresh the page.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const sub = await submissionService.create({ answers });
+
+      setFinalScore(sub.percentage);
+      markChallengeCompleted();
+      setAlreadyCompleted(true);
+      clearSession();
+
+      if (sub.percentage < 100) {
+        setShowLostModal(true);
+      } else {
+        if (!sub.spinToken) {
+          alert("Could not start the wheel. Please try submitting again or contact support.");
+          return;
+        }
+        sessionStorage.setItem("steam_spin_token", sub.spinToken);
+        sessionStorage.setItem(
+          "steam_spin_display",
+          JSON.stringify({
+            name: sub.fullName,
+            score: sub.score,
+            total: sub.total,
+          })
+        );
+        router.push("/spin");
+      }
+    } catch (err) {
+      if (reportChallengeApiError(err)) {
+        return;
+      }
+      alert("Submission failed. Please check your connection.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (loadingQuestions) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="text-center">
+          <div className="h-12 w-12 border-4 border-blue-900 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-slate-600 font-bold uppercase tracking-widest">Loading Challenge...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen relative overflow-hidden bg-slate-50">
+      <div className="fixed inset-0 pointer-events-none z-0">
+        <div className="absolute top-[-10%] right-[-5%] w-[500px] h-[500px] rounded-full bg-gradient-to-br from-blue-100 to-purple-100 blur-[80px] opacity-60" />
+        <div className="absolute bottom-[-10%] left-[-5%] w-[600px] h-[600px] rounded-full bg-gradient-to-tr from-yellow-100 to-orange-100 blur-[80px] opacity-60" />
+      </div>
+
+      <div className="relative z-10 pb-12 flex flex-col min-h-screen">
+        <StepperHeader stage={stage} questions={questions} answers={answers} />
+
+        <main className="flex-1 flex flex-col justify-center w-full max-w-5xl mx-auto px-4 sm:px-6">
+          {stage === "name" && (
+            <IdentityForm
+              firstName={firstName}
+              setFirstName={setFirstName}
+              lastName={lastName}
+              setLastName={setLastName}
+              startQuiz={startQuiz}
+              isLoading={isRegistering}
+            />
+          )}
+          {stage === "quiz" && (
+            <QuizBoard
+              questions={questions}
+              answers={answers}
+              setAnswers={setAnswers}
+              goToSpin={goToSpin}
+            />
+          )}
+        </main>
+
+        <footer className="py-6 text-center">
+          <Image
+            src="https://kenafricbev.com/assets/images/KENAFRIC%20BLACK%20LOGO.png"
+            alt="Kenafric"
+            width={200}
+            height={80}
+            className="h-10 w-auto mx-auto"
+          />
+        </footer>
+      </div>
+
+      {isSubmitting && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm">
+          <div className="bg-white p-6 rounded-lg shadow-xl flex flex-col items-center gap-4">
+            <div className="h-10 w-10 border-4 border-blue-900 border-t-transparent rounded-full animate-spin" />
+            <p className="font-bold text-slate-700">Submitting Results...</p>
+          </div>
+        </div>
+      )}
+
+      {showLostModal && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/90 backdrop-blur-md animate-in fade-in duration-300">
+          <div className="w-full max-w-sm mx-4 bg-white rounded-3xl p-8 text-center shadow-2xl scale-100 animate-in zoom-in-95">
+            <div className="w-20 h-20 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-6 text-4xl shadow-inner">
+              👋
+            </div>
+            <h2 className="text-2xl font-black text-slate-900 mb-2">Game Over</h2>
+            <p className="text-slate-500 font-medium mb-6">
+              You scored <span className="text-blue-900 font-bold">{finalScore}%</span>.
+              You need 100% to spin the wheel.
+            </p>
+
+            <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 mb-8">
+              <p className="text-lg font-bold text-slate-800">
+                Thank you for your participation. Happy Holidays!
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowLostModal(false)}
+              className="w-full py-4 bg-slate-900 text-white font-bold uppercase tracking-widest rounded-xl hover:bg-slate-800 transition-colors shadow-lg"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

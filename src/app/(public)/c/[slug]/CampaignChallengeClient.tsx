@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect } from "react";
-import Home from "../../page";
+import ChallengeHome from "@/features/challenge/presentation/ChallengeHome";
 import { setCampaignSlug } from "@/lib/campaign";
 
 export default function CampaignChallengeClient({ slug }: { slug: string }) {
@@ -9,5 +9,5 @@ export default function CampaignChallengeClient({ slug }: { slug: string }) {
     setCampaignSlug(slug);
   }, [slug]);
 
-  return <Home campaignSlug={slug} key={slug} />;
+  return <ChallengeHome campaignSlug={slug} key={slug} />;
 }

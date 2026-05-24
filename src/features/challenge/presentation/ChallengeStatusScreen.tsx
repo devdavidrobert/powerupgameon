@@ -141,5 +141,35 @@ export default function ChallengeStatusScreen({
     );
   }
 
+  if (status === "already_completed") {
+    return (
+      <div className="min-h-screen relative overflow-hidden bg-slate-50 flex items-center justify-center p-4">
+        {background}
+        <div className="relative z-10 w-full max-w-lg bg-white/80 backdrop-blur-md border border-slate-200 shadow-xl rounded-2xl p-10 text-center animate-fade-in">
+          <Image
+            src="https://www.steamenergydrink.com/wp-content/uploads/2024/10/Steamlogonew-768x332.png"
+            alt="Steam Energy"
+            width={768}
+            height={332}
+            className="h-20 w-auto object-contain mx-auto mb-8"
+          />
+          <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
+            Already Played
+          </h1>
+          <p className="text-slate-500 font-bold uppercase tracking-widest text-xs mb-8">
+            You have already completed this challenge.
+          </p>
+          <div className="bg-slate-100 text-slate-600 rounded-xl p-6 border border-slate-200">
+            <p className="font-bold text-sm mb-2">Thank you for participating!</p>
+            <p className="text-xs leading-relaxed">
+              Each person may only enter once. If you won a prize, please show your confirmation
+              screen to our team.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return null;
 }

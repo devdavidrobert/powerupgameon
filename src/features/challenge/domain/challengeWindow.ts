@@ -4,7 +4,8 @@ export type ChallengeWindowStatus =
   | "open"
   | "ended"
   | "error"
-  | "campaign_required";
+  | "campaign_required"
+  | "already_completed";
 
 export function parseChallengeTime(value: number | string | null | undefined): Date | null {
   if (value == null) return null;
