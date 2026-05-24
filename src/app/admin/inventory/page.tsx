@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { CampaignSelector } from "@/components/admin/CampaignSelector";
+import { useAuth } from "@/hooks/useAuth";
 import { inventoryService, type InventoryRow } from "@/services/inventoryService";
 import { prizeService } from "@/services/prizeService";
 import { locationService, type Location } from "@/services/locationService";
 
 export default function InventoryAdminPage() {
+  const { user, loading } = useAuth();
   const [rows, setRows] = useState<InventoryRow[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [prizes, setPrizes] = useState<{ id: string; name: string }[]>([]);
@@ -15,7 +17,7 @@ export default function InventoryAdminPage() {
   const [prizeId, setPrizeId] = useState("");
   const [totalQuantity, setTotalQuantity] = useState(5);
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     const [inv, locs, prizeList] = await Promise.all([
       inventoryService.list(),
       locationService.list(),
@@ -24,18 +26,33 @@ export default function InventoryAdminPage() {
     setRows(inv);
     setLocations(locs);
     setPrizes(prizeList.map((p) => ({ id: p.id, name: p.name })));
-    if (!locationId && locs[0]) setLocationId(locs[0].id);
-    if (!prizeId && prizeList[0]) setPrizeId(prizeList[0].id);
-  };
+    setLocationId((prev) => prev || locs[0]?.id || "");
+    setPrizeId((prev) => prev || prizeList[0]?.id || "");
+  }, []);
 
   useEffect(() => {
+    if (!user) return;
     refresh().catch(console.error);
-  }, []);
+  }, [user, refresh]);
 
   const handleSave = async () => {
     await inventoryService.upsert({ locationId, prizeId, totalQuantity });
     await refresh();
   };
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center bg-slate-50">Loading...</div>;
+  }
+  if (!user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        Access Denied —{" "}
+        <Link href="/admin/campaign" className="underline">
+          Login
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 p-8">

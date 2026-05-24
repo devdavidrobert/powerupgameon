@@ -3,19 +3,25 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { campaignService, type Campaign } from "@/services/campaignService";
+import { useAuth } from "@/hooks/useAuth";
 import { getAdminCampaignSlug, setAdminCampaignSlug } from "@/lib/campaign";
 
 export function CampaignSelector() {
+  const { user } = useAuth();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [slug, setSlug] = useState<string>("");
 
   useEffect(() => {
     setSlug(getAdminCampaignSlug() ?? "");
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
     campaignService
       .list()
       .then(setCampaigns)
       .catch(console.error);
-  }, []);
+  }, [user]);
 
   if (!slug) return null;
 
