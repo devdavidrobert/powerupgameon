@@ -2,22 +2,22 @@
 
 import { useEffect } from "react";
 import L from "leaflet";
-import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
-import markerIcon from "leaflet/dist/images/marker-icon.png";
-import markerShadow from "leaflet/dist/images/marker-shadow.png";
 import { Circle, MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import type { Location } from "@/services/locationService";
 import "leaflet/dist/leaflet.css";
 
-// Leaflet's default marker assets break under Next.js bundling unless paths are set explicitly.
-const defaultMarkerIcon = L.icon({
-  iconUrl: markerIcon.src,
-  iconRetinaUrl: markerIcon2x.src,
-  shadowUrl: markerShadow.src,
-  iconSize: [25, 41],
-  iconAnchor: [12, 41],
-  popupAnchor: [1, -34],
-  shadowSize: [41, 41],
+const draftPinIcon = L.divIcon({
+  className: "",
+  html: `<div style="
+    width: 22px;
+    height: 22px;
+    border: 3px solid #ffffff;
+    border-radius: 9999px;
+    background: #2563eb;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+  "></div>`,
+  iconSize: [22, 22],
+  iconAnchor: [11, 11],
 });
 
 export interface LocationGeofenceMapProps {
@@ -121,7 +121,7 @@ export function LocationGeofenceMap({
           <Marker
             position={draftPosition}
             draggable
-            icon={defaultMarkerIcon}
+            icon={draftPinIcon}
             eventHandlers={{
               dragend: (event) => {
                 const { lat, lng } = event.target.getLatLng();
