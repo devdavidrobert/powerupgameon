@@ -32,9 +32,13 @@ export function setAdminCampaignSlug(slug: string): void {
   }
 }
 
-export function campaignApiPath(segment: string): string {
+export function campaignApiPathFor(slug: string, segment: string): string {
   const normalized = segment.startsWith("/") ? segment : `/${segment}`;
-  return `/campaigns/${getCampaignSlug()}${normalized}`;
+  return `/campaigns/${slug}${normalized}`;
+}
+
+export function campaignApiPath(segment: string): string {
+  return campaignApiPathFor(getCampaignSlug(), segment);
 }
 
 export function adminCampaignApiPath(segment: string): string {

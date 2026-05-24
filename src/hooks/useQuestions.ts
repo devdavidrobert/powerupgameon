@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { questionService } from "@/services/questionService";
 import type { Question } from "@/types";
 
-export function useQuestions() {
+export function useQuestions(campaignSlug?: string) {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -17,7 +17,7 @@ export function useQuestions() {
     }, 10_000);
 
     questionService
-      .getAll()
+      .getAll(campaignSlug)
       .then((data) => {
         if (!cancelled) setQuestions(data);
       })
@@ -35,7 +35,7 @@ export function useQuestions() {
       cancelled = true;
       clearTimeout(safetyTimer);
     };
-  }, []);
+  }, [campaignSlug]);
 
   return { questions, loading };
 }

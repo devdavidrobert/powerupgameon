@@ -3,7 +3,7 @@
  */
 
 import { api } from "@/lib/apiClient";
-import { adminCampaignApiPath } from "@/lib/campaign";
+import { adminCampaignApiPath, campaignApiPath, campaignApiPathFor } from "@/lib/campaign";
 
 export interface GameSettings {
   challengeStartTime: number | string | null;
@@ -20,6 +20,14 @@ interface ApiResponse<T> {
 }
 
 export const settingsService = {
+  async getPublic(campaignSlug?: string): Promise<GameSettings> {
+    const path = campaignSlug
+      ? campaignApiPathFor(campaignSlug, "/settings")
+      : campaignApiPath("/settings");
+    const res = await api.get<ApiResponse<GameSettings>>(path);
+    return res.data;
+  },
+
   async get(): Promise<GameSettings> {
     const res = await api.get<ApiResponse<GameSettings>>(adminCampaignApiPath("/settings"), true);
     return res.data;
