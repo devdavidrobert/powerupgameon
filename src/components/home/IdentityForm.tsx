@@ -11,6 +11,7 @@ interface IdentityFormProps {
   startQuiz: () => void;
   isLoading: boolean;
   brandLogos: BrandLogo[];
+  locationRequired?: boolean;
 }
 
 export default function IdentityForm({
@@ -21,6 +22,7 @@ export default function IdentityForm({
   startQuiz,
   isLoading,
   brandLogos,
+  locationRequired = false,
 }: IdentityFormProps) {
   return (
     <div className="h-full w-full flex flex-col items-center justify-start pt-24 pb-10 px-4 animate-fade-in overflow-hidden bg-slate-50/50">
@@ -66,6 +68,13 @@ export default function IdentityForm({
                   placeholder="e.g. ODHIS"
                 />
               </div>
+
+              {locationRequired ? (
+                <p className="text-[11px] text-slate-500 font-medium leading-relaxed bg-blue-50 border border-blue-100 rounded-lg px-4 py-3">
+                  This campaign uses location zones. When you start, your browser will ask for
+                  permission to use your device location.
+                </p>
+              ) : null}
 
               <button
                 onClick={startQuiz}

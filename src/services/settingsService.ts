@@ -26,6 +26,8 @@ export interface GameSettings {
   geoEnforcement?: GeoEnforcement;
   brandLogos?: BrandLogo[] | null;
   playerOutcomeCopy?: PlayerOutcomeCopy | null;
+  /** True when the campaign has at least one enabled geofence location. */
+  hasGeofenceLocations?: boolean;
 }
 
 interface ApiResponse<T> {
@@ -41,7 +43,9 @@ export const settingsService = {
 
   async getPublic(
     campaignSlug?: string
-  ): Promise<Pick<GameSettings, "spinPassPercent" | "brandLogos" | "playerOutcomeCopy">> {
+  ): Promise<
+    Pick<GameSettings, "spinPassPercent" | "brandLogos" | "playerOutcomeCopy" | "hasGeofenceLocations">
+  > {
     const res = await api.get<ApiResponse<GameSettings>>(
       campaignApiPath("/settings", campaignSlug)
     );
@@ -49,6 +53,7 @@ export const settingsService = {
       spinPassPercent: res.data?.spinPassPercent ?? 100,
       brandLogos: res.data?.brandLogos ?? [],
       playerOutcomeCopy: res.data?.playerOutcomeCopy ?? {},
+      hasGeofenceLocations: res.data?.hasGeofenceLocations ?? false,
     };
   },
 

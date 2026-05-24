@@ -7,6 +7,7 @@ import QuizBoard from "@/components/home/QuizBoard";
 import StepperHeader from "@/components/home/StepperHeader";
 import { KenafricLogo } from "@/components/KenafricLogo";
 import { normalizeBrandLogos, resolveDisplayBrandLogos, type BrandLogo } from "@/features/branding/domain/brandLogo";
+import { campaignRequiresGeolocation } from "@/features/locations/domain/geofenceRequirement";
 import PlayerExitButton from "@/features/playerOutcome/presentation/PlayerExitButton";
 import {
   normalizePlayerOutcomeCopy,
@@ -46,7 +47,7 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [answers, setAnswers] = useState<Array<QuestionAnswerValue | null>>([]);
-  const { registerAndStart, isLoading: isRegistering } = useRegistration();
+  const { registerAndStart, isLoading: isRegistering } = useRegistration(requiresGeolocation);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showLostModal, setShowLostModal] = useState(false);
@@ -57,6 +58,7 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
   const [playerOutcomeCopy, setPlayerOutcomeCopy] = useState<ResolvedPlayerOutcomeCopy>(() =>
     resolvePlayerOutcomeCopy(null)
   );
+  const [requiresGeolocation, setRequiresGeolocation] = useState(false);
   const [alreadyCompleted, setAlreadyCompleted] = useState(false);
   const [completionChecked, setCompletionChecked] = useState(false);
 
@@ -70,6 +72,7 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
       setSpinPassPercent(s.spinPassPercent ?? 100);
       setBrandLogos(resolveDisplayBrandLogos(normalizeBrandLogos(s.brandLogos)));
       setPlayerOutcomeCopy(resolvePlayerOutcomeCopy(normalizePlayerOutcomeCopy(s.playerOutcomeCopy)));
+      setRequiresGeolocation(campaignRequiresGeolocation(s.hasGeofenceLocations));
     });
   }, [campaignSlug]);
 
@@ -175,6 +178,7 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
               startQuiz={startQuiz}
               isLoading={isRegistering}
               brandLogos={brandLogos}
+              locationRequired={requiresGeolocation}
             />
           )}
           {stage === "quiz" && (

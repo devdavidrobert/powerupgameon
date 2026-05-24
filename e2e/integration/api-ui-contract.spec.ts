@@ -3,6 +3,21 @@ import { fetchCsrfToken, fetchPublicQuestions } from "../helpers/api";
 import { API_ORIGIN, API_URL, campaignPath, playerUrl } from "../helpers/env";
 import { grantGeolocation, resetPlayerStorage } from "../helpers/player-flow";
 
+async function fetchPublicSettings(): Promise<{ hasGeofenceLocations?: boolean }> {
+  const csrf = await fetchCsrfToken();
+  const res = await fetch(campaignPath("/settings"), {
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Token": csrf,
+    },
+  });
+  if (!res.ok) {
+    return {};
+  }
+  const json = (await res.json()) as { data?: { hasGeofenceLocations?: boolean } };
+  return json.data ?? {};
+}
+
 test.describe("API ↔ UI contract", () => {
   test("health endpoint responds", async () => {
     const res = await fetch(`${API_ORIGIN}/health`);
@@ -28,7 +43,11 @@ test.describe("API ↔ UI contract", () => {
     const questions = await fetchPublicQuestions();
     test.skip(questions.length === 0, "No questions");
 
-    await grantGeolocation(context);
+    const settings = await fetchPublicSettings();
+    const requiresGeolocation = settings.hasGeofenceLocations === true;
+    if (requiresGeolocation) {
+      await grantGeolocation(context);
+    }
     await resetPlayerStorage(page);
 
     let registrationBody: Record<string, unknown> | null = null;
@@ -61,8 +80,13 @@ test.describe("API ↔ UI contract", () => {
     expect(regRes.status()).toBe(201);
     expect(registrationBody).not.toBeNull();
     expect(registrationBody!.sessionId).toBeTruthy();
-    expect(registrationBody!.lat).toBeDefined();
-    expect(registrationBody!.lng).toBeDefined();
+    if (requiresGeolocation) {
+      expect(registrationBody!.lat).toBeDefined();
+      expect(registrationBody!.lng).toBeDefined();
+    } else {
+      expect(registrationBody!.lat).toBeUndefined();
+      expect(registrationBody!.lng).toBeUndefined();
+    }
     expect(registrationBody!.deviceFingerprint).toBeDefined();
   });
 
