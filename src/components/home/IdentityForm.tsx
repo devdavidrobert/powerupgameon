@@ -90,6 +90,9 @@ export default function IdentityForm({
                 One Entry Per Person
                 <span className="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
             </p>
+            <p className="mt-1 text-[9px] text-slate-400/70 tracking-wide">
+                Device &amp; IP signals help enforce fairness. See privacy notice.
+            </p>
         </div>
       </div>
     </div>

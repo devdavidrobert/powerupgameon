@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useChallengeApiError } from "@/features/challenge/presentation/ChallengeGate";
 import { api, ApiError } from "@/lib/apiClient";
 import { campaignApiPath, requestGeolocation } from "@/lib/campaign";
+import { getDeviceFingerprint } from "@/lib/deviceFingerprint";
 import { getSessionId } from "@/lib/session";
 import { generateUUID } from "@/lib/utils";
 
@@ -31,6 +32,7 @@ export function useRegistration() {
 
     try {
       const { lat, lng } = await requestGeolocation();
+      const deviceFp = getDeviceFingerprint();
 
       await api.post<RegisterResponse>(campaignApiPath("/registrations"), {
         firstName: firstName.trim(),
@@ -38,6 +40,8 @@ export function useRegistration() {
         sessionId,
         lat,
         lng,
+        deviceId: deviceFp.deviceId,
+        deviceFingerprint: deviceFp,
       });
 
       return true;
@@ -49,9 +53,11 @@ export function useRegistration() {
         if (
           err.code === "SESSION_COOLDOWN" ||
           err.code === "NAME_TAKEN" ||
-          err.code === "GEO_OUTSIDE_ZONE"
+          err.code === "GEO_OUTSIDE_ZONE" ||
+          err.code === "DEVICE_ALREADY_USED" ||
+          err.code === "IP_DEVICE_CONFLICT"
         ) {
-          alert(err.message);
+          alert(err.message || "This device has already participated in the challenge. One entry per person.");
         } else {
           alert("Registration failed. Please check your internet connection.");
         }
