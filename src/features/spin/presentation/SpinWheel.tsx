@@ -1,99 +1,49 @@
 "use client";
 
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useMemo, useEffect, useState } from "react";
 import { useChallengeProbe } from "@/features/challenge/presentation/ChallengeGate";
-import { ApiError } from "@/lib/apiClient";
 import { prizeService } from "@/services/prizeService";
-import { submissionService, type SpinResponseData } from "@/services/submissionService";
-import ConfettiEffect from "@/components/shared/ConfettiEffect";
 import type { Prize } from "@/types/prize";
+import { useSpinWheel } from "../application/useSpinWheel";
+import { SPIN_SEGMENT_MISMATCH_MESSAGE } from "../domain/spinErrors";
+import { validatePrizeIds } from "../domain/spinWheelRotation";
 
 const SEGMENT_COLORS = ["#002060", "#F59E0B", "#FFFFFF"];
-const ROTATION_LOOPS = 5;
-const DEFAULT_SPIN_MS = 5000;
-
-const SPIN_TOKEN_KEY = "steam_spin_token";
-const SPIN_DISPLAY_KEY = "steam_spin_display";
 
 export default function SpinWheel() {
   const { reportChallengeApiError, reportChallengeReady, reportChallengeProbeFailed } =
     useChallengeProbe();
-  const [name, setName] = useState("Challenger");
-  const [score, setScore] = useState(0);
-  const [total, setTotal] = useState(10);
-
-  useEffect(() => {
-    const raw = sessionStorage.getItem(SPIN_DISPLAY_KEY);
-    if (!raw) return;
-    try {
-      const j = JSON.parse(raw) as { name?: string; score?: number; total?: number };
-      if (j.name) setName(j.name);
-      if (typeof j.score === "number") setScore(j.score);
-      if (typeof j.total === "number") setTotal(j.total);
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
-
   const [prizes, setPrizes] = useState<Prize[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isSpinning, setIsSpinning] = useState(false);
-  const [transitionMs, setTransitionMs] = useState(DEFAULT_SPIN_MS);
-  const [rotation, setRotation] = useState(0);
-  const [prize, setPrize] = useState<string | null>(null);
-  const [error, setError] = useState("");
-  const [wonPrizeObj, setWonPrizeObj] = useState<Prize | null>(null);
-  const [spinCompleted, setSpinCompleted] = useState(false);
+  const [configError, setConfigError] = useState("");
 
-  const showSpinResult = useCallback(
-    (result: SpinResponseData, sorted: Prize[]) => {
-      const won = result.prize;
-      const duration = result.animationDuration || DEFAULT_SPIN_MS;
-      setTransitionMs(duration);
+  const {
+    rotation,
+    transitionMs,
+    transitionEasing,
+    isInteractionLocked,
+    buttonLabel,
+    error,
+    prize,
+    wonPrizeObj,
+    display,
+    spin,
+    phase,
+  } = useSpinWheel(prizes);
 
-      let idx = sorted.findIndex((p) => p.name === won.name);
-      if (idx < 0) {
-        idx = sorted.findIndex((p) => p.order === won.order);
-      }
-      if (idx < 0) idx = 0;
-
-      const segmentCount = sorted.length || 1;
-      const segmentAngle = 360 / segmentCount;
-      const variance = (Math.random() - 0.5) * (segmentAngle * 0.8);
-      const winningAngle = idx * segmentAngle + segmentAngle / 2;
-      const loops = 360 * ROTATION_LOOPS;
-      const finalRotation = loops - winningAngle + variance;
-
-      setRotation(finalRotation);
-
-      setTimeout(() => {
-        const wonItem =
-          sorted[idx] ||
-          ({
-            name: won.name,
-            order: won.order,
-            isRealPrize: won.isRealPrize,
-          } as Prize);
-        setWonPrizeObj(wonItem);
-        setPrize(won.name);
-        setSpinCompleted(true);
-        if (won.isRealPrize) {
-          ConfettiEffect.trigger();
-        }
-        sessionStorage.removeItem(SPIN_TOKEN_KEY);
-        sessionStorage.removeItem(SPIN_DISPLAY_KEY);
-        setIsSpinning(false);
-      }, duration + 500);
-    },
-    []
-  );
+  const { name, score, total } = display;
+  const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
 
   useEffect(() => {
     const unsub = prizeService.subscribe(
       (data) => {
         const sorted = data.sort((a, b) => a.order - b.order);
+        try {
+          validatePrizeIds(sorted);
+          setConfigError("");
+        } catch {
+          setConfigError(SPIN_SEGMENT_MISMATCH_MESSAGE);
+        }
         setPrizes(sorted);
         setLoading(false);
         reportChallengeReady();
@@ -107,32 +57,6 @@ export default function SpinWheel() {
     );
     return unsub;
   }, [reportChallengeApiError, reportChallengeReady, reportChallengeProbeFailed]);
-
-  const spin = async () => {
-    const spinToken =
-      typeof window !== "undefined" ? sessionStorage.getItem(SPIN_TOKEN_KEY) || "" : "";
-
-    if (isSpinning || spinCompleted || !spinToken) {
-      if (!spinToken) setError("Session expired. Please start again from the quiz.");
-      return;
-    }
-
-    setIsSpinning(true);
-    setError("");
-
-    try {
-      const result = await submissionService.spin(spinToken);
-      const sorted = [...prizes].sort((a, b) => a.order - b.order);
-      showSpinResult(result, sorted);
-    } catch (err) {
-      if (!reportChallengeApiError(err)) {
-        const message =
-          err instanceof ApiError ? err.message : "Spin failed. Please check your connection and try again.";
-        setError(message);
-      }
-      setIsSpinning(false);
-    }
-  };
 
   const wheelGradient = useMemo(() => {
     if (!prizes.length) return "#333 0% 100%";
@@ -148,6 +72,16 @@ export default function SpinWheel() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
         <div className="animate-spin h-12 w-12 border-4 border-blue-900 border-t-transparent rounded-full" />
+      </div>
+    );
+  }
+
+  if (configError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+        <div className="bg-red-50 border border-red-200 text-red-700 px-6 py-4 rounded-md text-sm font-bold max-w-md text-center">
+          {configError}
+        </div>
       </div>
     );
   }
@@ -184,9 +118,10 @@ export default function SpinWheel() {
             style={{
               background: `conic-gradient(${wheelGradient})`,
               transform: `rotate(${rotation}deg)`,
-              transition: isSpinning
-                ? `transform ${transitionMs}ms cubic-bezier(0.2, 0.8, 0.2, 1)`
-                : "none",
+              transition:
+                phase === "landing"
+                  ? `transform ${transitionMs}ms ${transitionEasing}`
+                  : "none",
             }}
           >
             {prizes.map((p, i) => {
@@ -200,7 +135,7 @@ export default function SpinWheel() {
 
               return (
                 <div
-                  key={i}
+                  key={p.id}
                   className="absolute inset-0 flex justify-center"
                   style={{
                     transform: `rotate(${rotateAngle}deg)`,
@@ -237,17 +172,17 @@ export default function SpinWheel() {
       <button
         type="button"
         onClick={spin}
-        disabled={isSpinning || spinCompleted}
+        disabled={isInteractionLocked}
         className={`
           mt-12 px-12 py-4 rounded-full font-bold text-lg uppercase tracking-widest text-white shadow-xl transition-all
           ${
-            isSpinning || spinCompleted
+            isInteractionLocked
               ? "bg-slate-400 cursor-not-allowed transform-none"
               : "bg-blue-900 hover:bg-blue-800 hover:-translate-y-1 hover:shadow-blue-900/30"
           }
         `}
       >
-        {isSpinning ? "Spinning..." : spinCompleted ? "Prize Claimed" : "Spin to Win"}
+        {buttonLabel}
       </button>
 
       {prize && wonPrizeObj && (

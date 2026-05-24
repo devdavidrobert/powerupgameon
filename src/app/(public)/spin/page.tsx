@@ -1,7 +1,7 @@
 "use client";
 
 import ChallengeGate from "@/features/challenge/presentation/ChallengeGate";
-import SpinWheel from "@/components/spin/SpinWheel";
+import SpinWheel from "@/features/spin/presentation/SpinWheel";
 
 export default function SpinPage() {
   return (

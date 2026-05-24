@@ -24,14 +24,15 @@ interface ApiResponse<T> {
 }
 
 export interface SpinPrize {
+  id: string;
   name: string;
   order: number;
   isRealPrize: boolean;
 }
 
 export interface SpinResponseData {
+  campaignSlug: string;
   prize: SpinPrize;
-  animationDuration: number;
   idempotent?: boolean;
 }
 
