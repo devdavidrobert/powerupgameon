@@ -1,4 +1,10 @@
-export type ChallengeWindowStatus = "loading" | "not_started" | "open" | "ended" | "error";
+export type ChallengeWindowStatus =
+  | "loading"
+  | "not_started"
+  | "open"
+  | "ended"
+  | "error"
+  | "campaign_required";
 
 export function parseChallengeTime(value: number | string | null | undefined): Date | null {
   if (value == null) return null;
@@ -8,9 +14,10 @@ export function parseChallengeTime(value: number | string | null | undefined): D
 
 export function statusFromApiErrorCode(
   code: string | undefined
-): Extract<ChallengeWindowStatus, "not_started" | "ended"> | null {
+): Extract<ChallengeWindowStatus, "not_started" | "ended" | "campaign_required"> | null {
   if (code === "CHALLENGE_NOT_STARTED") return "not_started";
   if (code === "CHALLENGE_ENDED") return "ended";
+  if (code === "CAMPAIGN_REQUIRED") return "campaign_required";
   return null;
 }
 

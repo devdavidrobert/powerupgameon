@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { useChallengeProbe } from "@/features/challenge/presentation/ChallengeGate";
+import { ApiError } from "@/lib/apiClient";
 import { prizeService } from "@/services/prizeService";
-import { submissionService } from "@/services/submissionService";
+import { submissionService, type SpinResponseData } from "@/services/submissionService";
 import ConfettiEffect from "@/components/shared/ConfettiEffect";
 import type { Prize } from "@/types/prize";
 
@@ -44,44 +45,14 @@ export default function SpinWheel() {
   const [prize, setPrize] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [wonPrizeObj, setWonPrizeObj] = useState<Prize | null>(null);
+  const [spinCompleted, setSpinCompleted] = useState(false);
 
-  useEffect(() => {
-    const unsub = prizeService.subscribe(
-      (data) => {
-        const sorted = data.sort((a, b) => a.order - b.order);
-        setPrizes(sorted);
-        setLoading(false);
-        reportChallengeReady();
-      },
-      (err) => {
-        if (!reportChallengeApiError(err)) {
-          reportChallengeProbeFailed();
-        }
-        setLoading(false);
-      }
-    );
-    return unsub;
-  }, [reportChallengeApiError, reportChallengeReady, reportChallengeProbeFailed]);
-
-  const spin = async () => {
-    const spinToken =
-      typeof window !== "undefined" ? sessionStorage.getItem(SPIN_TOKEN_KEY) || "" : "";
-
-    if (isSpinning || prize || !spinToken) {
-      if (!spinToken) setError("Session expired. Please start again from the quiz.");
-      return;
-    }
-
-    setIsSpinning(true);
-    setError("");
-
-    try {
-      const result = await submissionService.spin(spinToken);
+  const showSpinResult = useCallback(
+    (result: SpinResponseData, sorted: Prize[]) => {
       const won = result.prize;
       const duration = result.animationDuration || DEFAULT_SPIN_MS;
       setTransitionMs(duration);
 
-      const sorted = [...prizes].sort((a, b) => a.order - b.order);
       let idx = sorted.findIndex((p) => p.name === won.name);
       if (idx < 0) {
         idx = sorted.findIndex((p) => p.order === won.order);
@@ -107,6 +78,7 @@ export default function SpinWheel() {
           } as Prize);
         setWonPrizeObj(wonItem);
         setPrize(won.name);
+        setSpinCompleted(true);
         if (won.isRealPrize) {
           ConfettiEffect.trigger();
         }
@@ -114,9 +86,49 @@ export default function SpinWheel() {
         sessionStorage.removeItem(SPIN_DISPLAY_KEY);
         setIsSpinning(false);
       }, duration + 500);
+    },
+    []
+  );
+
+  useEffect(() => {
+    const unsub = prizeService.subscribe(
+      (data) => {
+        const sorted = data.sort((a, b) => a.order - b.order);
+        setPrizes(sorted);
+        setLoading(false);
+        reportChallengeReady();
+      },
+      (err) => {
+        if (!reportChallengeApiError(err)) {
+          reportChallengeProbeFailed();
+        }
+        setLoading(false);
+      }
+    );
+    return unsub;
+  }, [reportChallengeApiError, reportChallengeReady, reportChallengeProbeFailed]);
+
+  const spin = async () => {
+    const spinToken =
+      typeof window !== "undefined" ? sessionStorage.getItem(SPIN_TOKEN_KEY) || "" : "";
+
+    if (isSpinning || spinCompleted || !spinToken) {
+      if (!spinToken) setError("Session expired. Please start again from the quiz.");
+      return;
+    }
+
+    setIsSpinning(true);
+    setError("");
+
+    try {
+      const result = await submissionService.spin(spinToken);
+      const sorted = [...prizes].sort((a, b) => a.order - b.order);
+      showSpinResult(result, sorted);
     } catch (err) {
       if (!reportChallengeApiError(err)) {
-        setError("Spin failed. Please check your connection and try again.");
+        const message =
+          err instanceof ApiError ? err.message : "Spin failed. Please check your connection and try again.";
+        setError(message);
       }
       setIsSpinning(false);
     }
@@ -225,17 +237,17 @@ export default function SpinWheel() {
       <button
         type="button"
         onClick={spin}
-        disabled={isSpinning || !!prize}
+        disabled={isSpinning || spinCompleted}
         className={`
           mt-12 px-12 py-4 rounded-full font-bold text-lg uppercase tracking-widest text-white shadow-xl transition-all
           ${
-            isSpinning || prize
+            isSpinning || spinCompleted
               ? "bg-slate-400 cursor-not-allowed transform-none"
               : "bg-blue-900 hover:bg-blue-800 hover:-translate-y-1 hover:shadow-blue-900/30"
           }
         `}
       >
-        {isSpinning ? "Spinning..." : prize ? "Prize Claimed" : "Spin to Win"}
+        {isSpinning ? "Spinning..." : spinCompleted ? "Prize Claimed" : "Spin to Win"}
       </button>
 
       {prize && wonPrizeObj && (

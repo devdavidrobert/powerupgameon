@@ -1,17 +1,19 @@
 const PUBLIC_STORAGE_KEY = "steam_campaign_slug";
 const ADMIN_STORAGE_KEY = "admin_campaign_slug";
 
-export function getCampaignSlug(): string {
+export const CAMPAIGN_REQUIRED_MESSAGE = "You must choose a campaign to play.";
+
+export function getCampaignSlug(): string | null {
   if (typeof window !== "undefined") {
     const stored = sessionStorage.getItem(PUBLIC_STORAGE_KEY);
-    if (stored) return stored;
+    if (stored?.trim()) return stored.trim();
   }
-  return process.env.NEXT_PUBLIC_CAMPAIGN_SLUG || "default";
+  return null;
 }
 
 export function setCampaignSlug(slug: string): void {
   if (typeof window !== "undefined") {
-    sessionStorage.setItem(PUBLIC_STORAGE_KEY, slug);
+    sessionStorage.setItem(PUBLIC_STORAGE_KEY, slug.trim());
   }
 }
 
@@ -37,8 +39,25 @@ export function campaignApiPathFor(slug: string, segment: string): string {
   return `/campaigns/${slug}${normalized}`;
 }
 
-export function campaignApiPath(segment: string): string {
-  return campaignApiPathFor(getCampaignSlug(), segment);
+export function requireCampaignSlug(explicitSlug?: string): string {
+  const slug = explicitSlug?.trim() || getCampaignSlug();
+  if (!slug) {
+    throw new CampaignRequiredError();
+  }
+  return slug;
+}
+
+export class CampaignRequiredError extends Error {
+  readonly code = "CAMPAIGN_REQUIRED";
+
+  constructor(message = CAMPAIGN_REQUIRED_MESSAGE) {
+    super(message);
+    this.name = "CampaignRequiredError";
+  }
+}
+
+export function campaignApiPath(segment: string, explicitSlug?: string): string {
+  return campaignApiPathFor(requireCampaignSlug(explicitSlug), segment);
 }
 
 export function adminCampaignApiPath(segment: string): string {

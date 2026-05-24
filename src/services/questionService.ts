@@ -3,7 +3,7 @@
  */
 
 import { api } from "@/lib/apiClient";
-import { adminCampaignApiPath, campaignApiPath, campaignApiPathFor } from "@/lib/campaign";
+import { adminCampaignApiPath, campaignApiPath } from "@/lib/campaign";
 import type { AdminQuestion, Question } from "@/types";
 
 interface ApiResponse<T> {
@@ -18,9 +18,7 @@ function stripCorrectIndex(q: Question & { correctIndex?: number }): Question {
 
 export const questionService = {
   async getAll(campaignSlug?: string): Promise<Question[]> {
-    const path = campaignSlug
-      ? campaignApiPathFor(campaignSlug, "/questions")
-      : campaignApiPath("/questions");
+    const path = campaignApiPath("/questions", campaignSlug);
     const res = await api.get<ApiResponse<Array<Question & { correctIndex?: number }>>>(path);
     return res.data.map(stripCorrectIndex);
   },

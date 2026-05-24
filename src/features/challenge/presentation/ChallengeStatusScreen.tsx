@@ -23,6 +23,22 @@ export default function ChallengeStatusScreen({
     );
   }
 
+  if (status === "campaign_required") {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
+        <div className="w-full max-w-lg bg-white border border-slate-200 shadow-xl rounded-2xl p-10 text-center">
+          <h1 className="text-2xl font-black text-slate-900 uppercase tracking-tight mb-2">
+            Campaign Required
+          </h1>
+          <p className="text-slate-500 text-sm mb-6">
+            You must choose a campaign to play. Open the challenge link shared for your event to get
+            started.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   if (status === "error") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">

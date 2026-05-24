@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { ApiError } from "@/lib/apiClient";
+import { CampaignRequiredError, requireCampaignSlug } from "@/lib/campaign";
 import {
   parseChallengeStartTimeFromErrorData,
   statusFromApiErrorCode,
@@ -44,14 +45,31 @@ export function useChallengeProbe() {
 }
 
 type ChallengeGateProps = {
+  campaignSlug?: string;
   children: ReactNode;
 };
 
-export default function ChallengeGate({ children }: ChallengeGateProps) {
-  const [status, setStatus] = useState<ChallengeWindowStatus>("loading");
+function resolveInitialStatus(campaignSlug?: string): ChallengeWindowStatus {
+  try {
+    requireCampaignSlug(campaignSlug);
+    return "loading";
+  } catch (err) {
+    if (err instanceof CampaignRequiredError) return "campaign_required";
+    return "error";
+  }
+}
+
+export default function ChallengeGate({ campaignSlug, children }: ChallengeGateProps) {
+  const [status, setStatus] = useState<ChallengeWindowStatus>(() =>
+    resolveInitialStatus(campaignSlug)
+  );
   const [startTime, setStartTime] = useState<Date | null>(null);
 
   const reportChallengeApiError = useCallback((error: unknown) => {
+    if (error instanceof CampaignRequiredError) {
+      setStatus("campaign_required");
+      return true;
+    }
     if (!(error instanceof ApiError)) return false;
     const next = statusFromApiErrorCode(error.code);
     if (!next) return false;
