@@ -80,7 +80,15 @@ export function useSpinWheel(prizes: Prize[]): UseSpinWheelResult {
   const [error, setError] = useState("");
   const [prize, setPrize] = useState<string | null>(null);
   const [wonPrizeObj, setWonPrizeObj] = useState<Prize | null>(null);
-  const [display] = useState<SpinDisplayInfo>(() => readDisplayFromSession());
+  const [display, setDisplay] = useState<SpinDisplayInfo>({
+    name: "Challenger",
+    score: 0,
+    total: 10,
+  });
+
+  useEffect(() => {
+    setDisplay(readDisplayFromSession());
+  }, []);
 
   const rotationRef = useRef(0);
   const rafIdRef = useRef<number | null>(null);

@@ -40,13 +40,30 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showLostModal, setShowLostModal] = useState(false);
   const [finalScore, setFinalScore] = useState(0);
-  const [alreadyCompleted, setAlreadyCompleted] = useState(() => hasCompletedChallenge());
+  const [alreadyCompleted, setAlreadyCompleted] = useState(false);
+  const [completionChecked, setCompletionChecked] = useState(false);
+
+  useEffect(() => {
+    setAlreadyCompleted(hasCompletedChallenge());
+    setCompletionChecked(true);
+  }, []);
 
   useEffect(() => {
     if (questions.length > 0) {
       setAnswers(new Array(questions.length).fill(-1));
     }
   }, [questions]);
+
+  if (!completionChecked || loadingQuestions) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="text-center">
+          <div className="h-12 w-12 border-4 border-blue-900 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-slate-600 font-bold uppercase tracking-widest">Loading Challenge...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (alreadyCompleted && !showLostModal) {
     return <ChallengeStatusScreen status="already_completed" />;
@@ -111,17 +128,6 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
       setIsSubmitting(false);
     }
   };
-
-  if (loadingQuestions) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="text-center">
-          <div className="h-12 w-12 border-4 border-blue-900 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-slate-600 font-bold uppercase tracking-widest">Loading Challenge...</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen relative overflow-hidden bg-slate-50">
