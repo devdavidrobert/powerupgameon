@@ -61,6 +61,26 @@ function MapFlyTo({
   return null;
 }
 
+function MapInvalidateSize() {
+  const map = useMap();
+
+  useEffect(() => {
+    const invalidate = () => {
+      map.invalidateSize();
+    };
+
+    const frame = requestAnimationFrame(invalidate);
+    window.addEventListener("resize", invalidate);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", invalidate);
+    };
+  }, [map]);
+
+  return null;
+}
+
 function MapFocusSync({
   focusLocationId,
   existingLocations,
@@ -108,6 +128,7 @@ export function LocationGeofenceMap({
           zoom={14}
           scrollWheelZoom
           className="h-full w-full"
+          style={{ height: "100%", width: "100%" }}
         >
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -115,6 +136,7 @@ export function LocationGeofenceMap({
           />
 
           <MapClickHandler onPick={onCenterChange} />
+          <MapInvalidateSize />
           <MapFlyTo lat={centerLat} lng={centerLng} token={flyToken} />
           <MapFocusSync
             focusLocationId={focusLocationId}
