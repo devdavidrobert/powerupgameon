@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import L from "leaflet";
 import { Circle, MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import type { PlaceSearchResult } from "@/features/locations/domain/placeSearchResult";
+import { LocationPlaceSearch } from "@/features/locations/presentation/LocationPlaceSearch";
 import type { Location } from "@/services/locationService";
 import "leaflet/dist/leaflet.css";
 
@@ -38,6 +40,27 @@ function MapClickHandler({ onPick }: { onPick: (lat: number, lng: number) => voi
   return null;
 }
 
+function MapFlyTo({
+  lat,
+  lng,
+  token,
+  zoom = 16,
+}: {
+  lat: number;
+  lng: number;
+  token: number;
+  zoom?: number;
+}) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (token === 0) return;
+    map.flyTo([lat, lng], zoom, { duration: 0.75 });
+  }, [lat, lng, token, zoom, map]);
+
+  return null;
+}
+
 function MapFocusSync({
   focusLocationId,
   existingLocations,
@@ -66,11 +89,18 @@ export function LocationGeofenceMap({
   focusLocationId,
 }: LocationGeofenceMapProps) {
   const draftPosition: [number, number] = [centerLat, centerLng];
+  const [flyToken, setFlyToken] = useState(0);
+
+  const handlePlaceSelect = (place: PlaceSearchResult) => {
+    onCenterChange(place.lat, place.lng);
+    setFlyToken((value) => value + 1);
+  };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
+      <LocationPlaceSearch onSelect={handlePlaceSelect} />
       <p className="text-xs text-slate-500">
-        Click the map or drag the blue pin to set the zone center. The circle shows the geofence radius.
+        Search for a place, click the map, or drag the blue pin to set the zone center.
       </p>
       <div className="h-[420px] w-full overflow-hidden rounded border border-slate-200">
         <MapContainer
@@ -85,6 +115,7 @@ export function LocationGeofenceMap({
           />
 
           <MapClickHandler onPick={onCenterChange} />
+          <MapFlyTo lat={centerLat} lng={centerLng} token={flyToken} />
           <MapFocusSync
             focusLocationId={focusLocationId}
             existingLocations={existingLocations}
