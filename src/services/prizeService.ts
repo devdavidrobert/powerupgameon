@@ -4,6 +4,7 @@
 
 import { api } from "@/lib/apiClient";
 import { adminCampaignApiPath, campaignApiPath } from "@/lib/campaign";
+import { normalizePrizeList } from "@/features/prizes/domain/normalizePrize";
 import { SPIN_TOKEN_KEY } from "@/features/spin/application/useSpinWheel";
 import { getSessionId } from "@/lib/session";
 import type { Prize } from "@/types";
@@ -15,8 +16,10 @@ interface ApiResponse<T> {
 
 export const prizeService = {
   async getAll(): Promise<Prize[]> {
-    const res = await api.get<ApiResponse<Prize[]>>(campaignApiPath("/prizes"));
-    return res.data;
+    const res = await api.get<ApiResponse<Array<Prize & Record<string, unknown>>>>(
+      campaignApiPath("/prizes")
+    );
+    return normalizePrizeList(res.data ?? []);
   },
 
   /** Prizes the player can actually win at their registered location (real + consolation). */
@@ -40,8 +43,11 @@ export const prizeService = {
   },
 
   async getAllAdmin(): Promise<Prize[]> {
-    const res = await api.get<ApiResponse<Prize[]>>(adminCampaignApiPath("/prizes/admin/full"), true);
-    return res.data;
+    const res = await api.get<ApiResponse<Array<Prize & Record<string, unknown>>>>(
+      adminCampaignApiPath("/prizes/admin/full"),
+      true
+    );
+    return normalizePrizeList(res.data ?? []);
   },
 
   async getById(id: string): Promise<Prize> {

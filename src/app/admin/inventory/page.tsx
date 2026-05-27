@@ -42,9 +42,7 @@ export default function InventoryAdminPage() {
     setRows(inv);
     setLocations(locs);
     setPrizes(
-      prizeList
-        .filter((p) => Boolean(p.id))
-        .map((p) => ({ id: p.id, name: p.name }))
+      prizeList.map((p) => ({ id: p.id, name: p.name }))
     );
     setLocationId(
       (prev) =>
