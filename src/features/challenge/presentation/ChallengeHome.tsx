@@ -15,7 +15,10 @@ import {
   resolvePlayerOutcomeCopy,
   type ResolvedPlayerOutcomeCopy,
 } from "@/features/playerOutcome/domain/playerOutcomeCopy";
-import { markChallengeCompleted, hasCompletedChallenge } from "../domain/challengeCompletion";
+import {
+  markChallengeCompleted,
+  shouldBlockChallengeReplay,
+} from "../domain/challengeCompletion";
 import ChallengeGate, { useChallengeApiError } from "./ChallengeGate";
 import ChallengeStatusScreen from "./ChallengeStatusScreen";
 import { createEmptyAnswers } from "@/features/questions/domain/answers";
@@ -69,9 +72,10 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
   );
   const [alreadyCompleted, setAlreadyCompleted] = useState(false);
   const [completionChecked, setCompletionChecked] = useState(false);
+  const [redirectingToSpin, setRedirectingToSpin] = useState(false);
 
   useEffect(() => {
-    setAlreadyCompleted(hasCompletedChallenge());
+    setAlreadyCompleted(shouldBlockChallengeReplay());
     setCompletionChecked(true);
   }, []);
 
@@ -102,7 +106,7 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
     );
   }
 
-  if (alreadyCompleted && !showLostModal) {
+  if (alreadyCompleted && !showLostModal && !redirectingToSpin) {
     return <ChallengeStatusScreen status="already_completed" campaignSlug={campaignSlug} />;
   }
 
@@ -126,6 +130,7 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
     }
 
     setIsSubmitting(true);
+    let navigatingToSpin = false;
     try {
       const sub = await submissionService.create({
         answers: answers as Array<number | string>,
@@ -135,9 +140,9 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
       setRequiredSpinPercent(requiredPercent);
       setFinalScore(sub.percentage);
       markChallengeCompleted();
-      setAlreadyCompleted(true);
 
       if (!sub.spinToken) {
+        setAlreadyCompleted(true);
         clearSession();
         setShowLostModal(true);
       } else {
@@ -150,6 +155,8 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
             total: sub.total,
           })
         );
+        navigatingToSpin = true;
+        setRedirectingToSpin(true);
         // Keep steam_session_id until the spin finishes — wheel-prizes looks up registration by it.
         router.push("/spin");
       }
@@ -163,7 +170,9 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
       }
       alert("Submission failed. Please check your connection.");
     } finally {
-      setIsSubmitting(false);
+      if (!navigatingToSpin) {
+        setIsSubmitting(false);
+      }
     }
   };
 
@@ -210,11 +219,13 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
         </footer>
       </div>
 
-      {isSubmitting && (
+      {(isSubmitting || redirectingToSpin) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm">
           <div className="bg-white p-6 rounded-lg shadow-xl flex flex-col items-center gap-4">
             <div className="h-10 w-10 border-4 border-blue-900 border-t-transparent rounded-full animate-spin" />
-            <p className="font-bold text-slate-700">Submitting Results...</p>
+            <p className="font-bold text-slate-700">
+              {redirectingToSpin ? "Taking you to the wheel..." : "Submitting Results..."}
+            </p>
           </div>
         </div>
       )}
