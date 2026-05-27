@@ -12,7 +12,7 @@ interface ApiResponse<T> {
   data: T;
 }
 
-const ADMIN_FIELDS = ["correctIndex", "correctAnswer", "correctRating"] as const;
+const ADMIN_FIELDS = ["correctIndex", "correctIndices", "correctAnswer", "correctRating"] as const;
 
 function normalizeQuestionId(
   q: AdminQuestion & Record<string, unknown>,

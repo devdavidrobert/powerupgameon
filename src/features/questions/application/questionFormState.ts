@@ -16,12 +16,24 @@ export type QuestionFormState = {
   type: QuestionType;
   options: QuestionOption[];
   correctIndex: number;
+  correctIndices: number[];
+  allowMultipleSelections: boolean;
   correctAnswer: string;
   correctRating: number | null;
   acceptAnyAnswer: boolean;
   inputRules: AdminQuestion["inputRules"];
   rating: AdminQuestion["rating"];
 };
+
+function correctIndicesFromQuestion(q: AdminQuestion): number[] {
+  if (Array.isArray(q.correctIndices) && q.correctIndices.length > 0) {
+    return [...q.correctIndices].sort((a, b) => a - b);
+  }
+  if (q.correctIndex != null && q.correctIndex >= 0) {
+    return [q.correctIndex];
+  }
+  return [];
+}
 
 export function questionToFormState(q: AdminQuestion): QuestionFormState {
   const type = questionTypeOf(q);
@@ -43,7 +55,9 @@ export function questionToFormState(q: AdminQuestion): QuestionFormState {
     text: q.text,
     type,
     options,
-    correctIndex: q.correctIndex ?? 0,
+    correctIndex: q.correctIndex ?? correctIndicesFromQuestion(q)[0] ?? 0,
+    correctIndices: correctIndicesFromQuestion(q),
+    allowMultipleSelections: q.allowMultipleSelections === true,
     correctAnswer: q.correctAnswer ?? "",
     correctRating: q.correctRating ?? null,
     acceptAnyAnswer: q.acceptAnyAnswer === true,
@@ -59,6 +73,8 @@ export function emptyFormState(order: number): QuestionFormState {
     type: "multiple_choice",
     options: emptyMultipleChoiceOptions(),
     correctIndex: 0,
+    correctIndices: [],
+    allowMultipleSelections: false,
     correctAnswer: "",
     correctRating: null,
     acceptAnyAnswer: false,
@@ -101,19 +117,38 @@ export function formStateToPayload(state: QuestionFormState): Partial<AdminQuest
         inputRules: state.inputRules,
       };
     case "multiple_choice":
-    default:
+    default: {
+      const optionsPayload = optionsToPayload(state.options ?? []);
       if (state.acceptAnyAnswer) {
+        const payload: Partial<AdminQuestion> = {
+          ...base,
+          options: optionsPayload,
+          acceptAnyAnswer: true,
+        };
+        if (state.allowMultipleSelections) {
+          payload.allowMultipleSelections = true;
+        }
+        return payload;
+      }
+      if (state.allowMultipleSelections) {
+        const indices =
+          state.correctIndices.length > 0
+            ? [...state.correctIndices].sort((a, b) => a - b)
+            : [state.correctIndex];
         return {
           ...base,
-          options: optionsToPayload(state.options ?? []),
-          acceptAnyAnswer: true,
+          options: optionsPayload,
+          acceptAnyAnswer: false,
+          allowMultipleSelections: true,
+          correctIndices: indices,
         };
       }
       return {
         ...base,
-        options: optionsToPayload(state.options ?? []),
+        options: optionsPayload,
         acceptAnyAnswer: false,
         correctIndex: state.correctIndex,
       };
+    }
   }
 }

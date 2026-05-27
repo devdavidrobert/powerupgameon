@@ -6,7 +6,11 @@ import {
   defaultTrueFalseOptions,
   optionLabel,
 } from "@/features/questions/domain/questionOptions";
-import { validateInputAnswer } from "../domain/answers";
+import {
+  questionAllowsMultipleSelections,
+  toggleMultiSelectIndex,
+  validateInputAnswer,
+} from "../domain/answers";
 
 interface QuestionAnswerInputProps {
   question: Question;
@@ -32,12 +36,19 @@ export default function QuestionAnswerInput({
         : type === "true_false"
           ? defaultTrueFalseOptions()
           : [];
-    const selectedIndex = typeof value === "number" ? value : -1;
+    const multiSelect = type === "multiple_choice" && questionAllowsMultipleSelections(question);
+    const selectedIndices = multiSelect
+      ? Array.isArray(value)
+        ? value
+        : []
+      : typeof value === "number"
+        ? [value]
+        : [];
 
     return (
       <div className="grid gap-3 w-full max-w-2xl mx-auto">
         {options.map((opt, index) => {
-          const isSelected = selectedIndex === index;
+          const isSelected = selectedIndices.includes(index);
           const letter = String.fromCharCode(65 + index);
           const label = optionLabel(opt);
           const imageUrl = opt.imageUrl?.trim();
@@ -46,7 +57,13 @@ export default function QuestionAnswerInput({
             <button
               key={index}
               type="button"
-              onClick={() => onChange(index)}
+              onClick={() => {
+                if (multiSelect) {
+                  onChange(toggleMultiSelectIndex(value, index));
+                  return;
+                }
+                onChange(index);
+              }}
               className={`
                 group relative w-full p-4 text-left transition-all duration-200 border-l-4 rounded-r-lg
                 flex items-center gap-4 bg-slate-50 hover:bg-slate-100
@@ -59,7 +76,10 @@ export default function QuestionAnswerInput({
             >
               <div
                 className={`
-                  w-8 h-8 flex items-center justify-center flex-shrink-0 transition-all duration-200 font-black text-xs font-sans rounded-full
+                  w-8 h-8 flex items-center justify-center flex-shrink-0 transition-all duration-200 font-black text-xs font-sans
+                  ${
+                    multiSelect ? "rounded-md" : "rounded-full"
+                  }
                   ${
                     isSelected
                       ? "bg-blue-900 text-white scale-110"
@@ -67,7 +87,7 @@ export default function QuestionAnswerInput({
                   }
                 `}
               >
-                {letter}
+                {multiSelect && isSelected ? "✓" : letter}
               </div>
               {imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -153,14 +173,6 @@ export default function QuestionAnswerInput({
         placeholder={rules?.placeholder ?? "Your answer..."}
         className="w-full p-4 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-blue-900 focus:ring-1 focus:ring-blue-900 min-h-[3rem] resize-y"
       />
-      {rules?.valueMode && (
-        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-          {rules.valueMode === "number" && "Numbers only"}
-          {rules.valueMode === "multiline" && "Multiple lines allowed"}
-          {rules.valueMode === "mixed" && "Must include letters and numbers"}
-          {rules.valueMode === "text" && "Text answer"}
-        </p>
-      )}
       {inputError && (
         <p className="text-sm font-semibold text-red-600" role="alert">
           {inputError}

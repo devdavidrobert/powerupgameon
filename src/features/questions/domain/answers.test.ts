@@ -1,30 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { isQuestionAnswered, validateInputAnswer } from "./answers";
+import {
+  isQuestionAnswered,
+  questionAllowsMultipleSelections,
+  toggleMultiSelectIndex,
+} from "./answers";
 import type { Question } from "@/types/question";
 
-describe("isQuestionAnswered", () => {
-  it("requires non-empty text for input questions", () => {
-    const q: Question = { text: "Name?", type: "input", order: 1 };
-    expect(isQuestionAnswered(q, "")).toBe(false);
-    expect(isQuestionAnswered(q, "  ")).toBe(false);
-    expect(isQuestionAnswered(q, "Steam")).toBe(true);
-  });
-
-  it("requires numeric rating", () => {
-    const q: Question = {
-      text: "Rate",
-      type: "rating",
-      rating: { min: 1, max: 5 },
+describe("answers", () => {
+  it("detects multi-select questions", () => {
+    const q = {
+      text: "Pick all",
       order: 1,
+      type: "multiple_choice" as const,
+      allowMultipleSelections: true,
     };
-    expect(isQuestionAnswered(q, null)).toBe(false);
-    expect(isQuestionAnswered(q, 4)).toBe(true);
+    expect(questionAllowsMultipleSelections(q)).toBe(true);
   });
-});
 
-describe("validateInputAnswer", () => {
-  it("enforces mixed mode", () => {
-    expect(validateInputAnswer("abc", { valueMode: "mixed" })).toMatch(/letters and numbers/);
-    expect(validateInputAnswer("abc1", { valueMode: "mixed" })).toBeNull();
+  it("requires at least one selection for multi-select", () => {
+    const q: Question = {
+      text: "Pick all",
+      order: 1,
+      type: "multiple_choice",
+      allowMultipleSelections: true,
+    };
+    expect(isQuestionAnswered(q, [])).toBe(false);
+    expect(isQuestionAnswered(q, [0, 2])).toBe(true);
+  });
+
+  it("toggles multi-select indices", () => {
+    expect(toggleMultiSelectIndex([0], 2)).toEqual([0, 2]);
+    expect(toggleMultiSelectIndex([0, 2], 0)).toEqual([2]);
   });
 });

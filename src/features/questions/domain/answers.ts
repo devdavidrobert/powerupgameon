@@ -1,6 +1,10 @@
 import type { InputRules, Question, QuestionAnswerValue } from "@/types/question";
 import { resolveQuestionType } from "./normalizeQuestion";
 
+export function questionAllowsMultipleSelections(question: Question): boolean {
+  return resolveQuestionType(question) === "multiple_choice" && question.allowMultipleSelections === true;
+}
+
 export function createEmptyAnswers(count: number): Array<QuestionAnswerValue | null> {
   return new Array(count).fill(null);
 }
@@ -16,11 +20,30 @@ export function isQuestionAnswered(
       return typeof answer === "string" && answer.trim().length > 0;
     case "rating":
       return typeof answer === "number";
-    case "true_false":
     case "multiple_choice":
+      if (questionAllowsMultipleSelections(question)) {
+        return Array.isArray(answer) && answer.length > 0;
+      }
+      return typeof answer === "number" && answer >= 0;
+    case "true_false":
     default:
       return typeof answer === "number" && answer >= 0;
   }
+}
+
+export function toggleMultiSelectIndex(
+  current: QuestionAnswerValue | null,
+  index: number
+): number[] {
+  const selected = Array.isArray(current) ? [...current] : [];
+  const pos = selected.indexOf(index);
+  if (pos >= 0) {
+    selected.splice(pos, 1);
+  } else {
+    selected.push(index);
+  }
+  selected.sort((a, b) => a - b);
+  return selected;
 }
 
 export function validateInputAnswer(text: string, rules?: InputRules): string | null {
@@ -58,16 +81,7 @@ export function validateInputAnswer(text: string, rules?: InputRules): string | 
   return null;
 }
 
-export function questionPromptLabel(question: Question): string | null {
-  switch (resolveQuestionType(question)) {
-    case "input":
-      return null;
-    case "rating":
-      return "Select a rating";
-    case "true_false":
-      return "True or false";
-    case "multiple_choice":
-    default:
-      return "Select the correct answer";
-  }
+/** Player quiz UI no longer shows type/helper headers above the question text. */
+export function questionPromptLabel(_question: Question): string | null {
+  return null;
 }

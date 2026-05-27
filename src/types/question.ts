@@ -34,18 +34,21 @@ export interface Question {
   inputRules?: InputRules;
   rating?: RatingConfig;
   order: number;
+  /** Multiple choice only — players may select more than one option. */
+  allowMultipleSelections?: boolean;
 }
 
 /** Full question document (admin / Firestore). */
 export interface AdminQuestion extends Question {
   correctIndex?: number;
+  correctIndices?: number[];
   correctAnswer?: string;
   correctRating?: number;
   /** When true, any valid choice is accepted and the question does not affect spin score. */
   acceptAnyAnswer?: boolean;
 }
 
-export type QuestionAnswerValue = number | string;
+export type QuestionAnswerValue = number | number[] | string;
 
 export function questionTypeOf(q: Question): QuestionType {
   return q.type ?? "multiple_choice";

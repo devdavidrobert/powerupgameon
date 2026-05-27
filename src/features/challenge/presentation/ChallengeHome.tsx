@@ -133,7 +133,7 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
     let navigatingToSpin = false;
     try {
       const sub = await submissionService.create({
-        answers: answers as Array<number | string>,
+        answers: answers as Array<number | string | number[]>,
       });
 
       const requiredPercent = sub.spinPassPercent ?? spinPassPercent;

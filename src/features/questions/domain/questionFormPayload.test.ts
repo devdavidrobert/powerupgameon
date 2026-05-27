@@ -46,4 +46,29 @@ describe("formStateToPayload", () => {
       correctIndex: 1,
     });
   });
+
+  it("sends correctIndices when multi-select is enabled", () => {
+    const state = {
+      ...emptyFormState(1),
+      text: "Pick all that apply",
+      type: "multiple_choice" as const,
+      allowMultipleSelections: true,
+      correctIndices: [0, 2],
+      options: [
+        { label: "A" },
+        { label: "B" },
+        { label: "C" },
+        { label: "D" },
+      ],
+    };
+
+    expect(formStateToPayload(state)).toEqual({
+      text: "Pick all that apply",
+      type: "multiple_choice",
+      options: [{ label: "A" }, { label: "B" }, { label: "C" }, { label: "D" }],
+      acceptAnyAnswer: false,
+      allowMultipleSelections: true,
+      correctIndices: [0, 2],
+    });
+  });
 });
