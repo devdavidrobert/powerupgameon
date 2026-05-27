@@ -84,4 +84,10 @@ export const questionService = {
   async delete(id: string): Promise<void> {
     await api.delete(adminCampaignApiPath(`/questions/${id}`), true);
   },
+
+  async reorder(orderedIds: string[]): Promise<void> {
+    await Promise.all(
+      orderedIds.map((id, index) => this.update(id, { order: index + 1 }))
+    );
+  },
 };

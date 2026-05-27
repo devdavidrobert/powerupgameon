@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { signOutAdmin } from "@/lib/adminSession";
 import { auth } from "@/lib/firebase";
@@ -35,6 +35,9 @@ export default function QuestionsPage() {
   const [user, setUser] = useState<User | null>(null);
   const [questions, setQuestions] = useState<AdminQuestion[]>([]);
   const [loading, setLoading] = useState(true);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [reordering, setReordering] = useState(false);
+  const dragListRef = useRef<AdminQuestion[] | null>(null);
 
   const [newForm, setNewForm] = useState<QuestionFormState>(() => emptyFormState(1));
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -89,6 +92,43 @@ export default function QuestionsPage() {
     if (confirm("Are you sure you want to delete this question?")) {
       await questionService.delete(id);
       await loadQuestions();
+    }
+  };
+
+  const handleDragStart = (index: number) => {
+    setDragIndex(index);
+    dragListRef.current = [...questions];
+  };
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    if (dragIndex === null || dragIndex === index || !dragListRef.current) return;
+
+    const next = [...dragListRef.current];
+    const [moved] = next.splice(dragIndex, 1);
+    next.splice(index, 0, moved);
+    dragListRef.current = next;
+    setQuestions(next);
+    setDragIndex(index);
+  };
+
+  const handleDragEnd = async () => {
+    const ordered = dragListRef.current ?? questions;
+    dragListRef.current = null;
+    setDragIndex(null);
+    setReordering(true);
+    try {
+      const ids = ordered.map((q) => q.id).filter((id): id is string => Boolean(id));
+      if (ids.length !== ordered.length) {
+        throw new Error("Missing question id");
+      }
+      await questionService.reorder(ids);
+      await loadQuestions();
+    } catch {
+      alert("Failed to save question order.");
+      await loadQuestions();
+    } finally {
+      setReordering(false);
     }
   };
 
@@ -162,15 +202,24 @@ export default function QuestionsPage() {
         </div>
 
         <div className="space-y-4">
-          <div className="pb-4 border-b border-slate-200 mb-6">
+          <div className="flex items-center justify-between pb-4 border-b border-slate-200 mb-6">
             <h3 className="text-sm font-bold text-slate-500 uppercase tracking-widest">
               Existing Questions ({questions.length})
             </h3>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+              {reordering ? "Saving order..." : "Drag to reorder"}
+            </p>
           </div>
           {questions.map((q, index) => (
             <div
               key={q.id ?? `question-${q.order ?? index}`}
-              className="bg-white border border-slate-200 p-6 hover:shadow-md transition-shadow"
+              draggable={editingId !== q.id && !reordering}
+              onDragStart={() => handleDragStart(index)}
+              onDragOver={(e) => handleDragOver(e, index)}
+              onDragEnd={() => void handleDragEnd()}
+              className={`bg-white border border-slate-200 p-6 hover:shadow-md transition-shadow ${
+                editingId !== q.id && !reordering ? "cursor-grab active:cursor-grabbing" : ""
+              } ${dragIndex === index ? "opacity-60 ring-2 ring-blue-900 ring-offset-2" : ""}`}
             >
               {editingId === q.id && editForm ? (
                 <div className="space-y-6">
@@ -203,9 +252,14 @@ export default function QuestionsPage() {
                 <div>
                   <div className="flex justify-between items-start gap-4 mb-4">
                     <div className="flex gap-4">
-                      <span className="text-2xl font-black text-slate-200">
-                        {String(index + 1).padStart(2, "0")}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-slate-300 select-none" title="Drag to reorder">
+                          ⠿
+                        </span>
+                        <span className="text-2xl font-black text-slate-200">
+                          {String(index + 1).padStart(2, "0")}
+                        </span>
+                      </div>
                       <div>
                         <p className="text-lg font-bold text-slate-900">{q.text}</p>
                         <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">
