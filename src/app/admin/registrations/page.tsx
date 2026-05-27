@@ -4,6 +4,9 @@ import { useState, useEffect, useCallback } from "react";
 import { auth } from "@/lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { signOutAdmin } from "@/lib/adminSession";
+import { useAdminLiveEvents } from "@/features/admin/application/useAdminLiveEvents";
+import type { AdminLiveEvent } from "@/features/admin/domain/adminLiveEvent";
+import { mergeLiveListById } from "@/features/admin/domain/mergeLiveListById";
 import {
   deleteRegistration,
   fetchRegistrationsAdminPage,
@@ -42,10 +45,33 @@ export default function RegistrationsPage() {
     }
   }, []);
 
+  const refreshLive = useCallback((event: AdminLiveEvent) => {
+    if (event.topic === "registrations") {
+      if (event.change === "removed") {
+        setRegistrations((prev) => prev.filter((row) => row.id !== event.id));
+        return;
+      }
+      if (event.row) {
+        setRegistrations((prev) => mergeLiveListById(prev, [event.row!]));
+      }
+      return;
+    }
+
+    if (event.topic === "submissions" && event.change !== "removed") {
+      setRegistrations((prev) =>
+        prev.map((row) =>
+          row.id === event.id ? { ...row, status: "completed" as const } : row
+        )
+      );
+    }
+  }, []);
+
   useEffect(() => {
     if (!user) return;
     loadPage(null, false);
   }, [user, loadPage]);
+
+  useAdminLiveEvents(refreshLive, Boolean(user), ["registrations", "submissions"]);
 
   const handleDelete = async (reg: AdminRegistrationRow) => {
     if (
@@ -116,9 +142,15 @@ export default function RegistrationsPage() {
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
         <div className="mb-8">
-          <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight">All Registrations</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight">All Registrations</h2>
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-green-700 uppercase tracking-widest">
+              <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" aria-hidden />
+              Live
+            </span>
+          </div>
           <p className="text-slate-500 text-sm mt-1">
-            Paginated via API. Deleting resets the player via the server (submission + registration cleanup).
+            Updates instantly when players register or submit. Deleting resets the player via the server.
           </p>
         </div>
 

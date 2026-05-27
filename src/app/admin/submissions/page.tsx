@@ -5,6 +5,9 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { auth } from "@/lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
+import { useAdminLiveEvents } from "@/features/admin/application/useAdminLiveEvents";
+import type { AdminLiveEvent } from "@/features/admin/domain/adminLiveEvent";
+import { mergeLiveListById } from "@/features/admin/domain/mergeLiveListById";
 import { signOutAdmin } from "@/lib/adminSession";
 import { submissionService, type Submission } from "@/services/submissionService";
 import { prizeService } from "@/services/prizeService";
@@ -287,30 +290,53 @@ export default function SubmissionsPage() {
     }
   }, []);
 
-  const loadAllSubmissions = useCallback(async () => {
-    setListLoading(true);
-    const acc: Submission[] = [];
-    let cursor: string | null | undefined;
-    try {
-      do {
-        const page = await submissionService.listPage(100, cursor);
-        acc.push(...page.data);
-        cursor = page.hasMore && page.nextCursor ? page.nextCursor : undefined;
-      } while (cursor);
-      setSubmissions(acc);
-      await loadInventory();
-    } catch (e) {
-      console.error(e);
-      alert("Failed to load submissions.");
-    } finally {
-      setListLoading(false);
-    }
-  }, [loadInventory]);
+  const loadAllSubmissions = useCallback(
+    async (options?: { silent?: boolean }) => {
+      if (!options?.silent) setListLoading(true);
+      const acc: Submission[] = [];
+      let cursor: string | null | undefined;
+      try {
+        do {
+          const page = await submissionService.listPage(100, cursor);
+          acc.push(...page.data);
+          cursor = page.hasMore && page.nextCursor ? page.nextCursor : undefined;
+        } while (cursor);
+        setSubmissions(acc);
+        await loadInventory();
+      } catch (e) {
+        console.error(e);
+        if (!options?.silent) alert("Failed to load submissions.");
+      } finally {
+        if (!options?.silent) setListLoading(false);
+      }
+    },
+    [loadInventory]
+  );
+
+  const handleLiveEvent = useCallback(
+    (event: AdminLiveEvent) => {
+      if (event.topic !== "submissions") return;
+
+      if (event.change === "removed") {
+        setSubmissions((prev) => prev.filter((row) => row.id !== event.id));
+        void loadInventory();
+        return;
+      }
+
+      if (event.row) {
+        setSubmissions((prev) => mergeLiveListById(prev, [event.row!]));
+        void loadInventory();
+      }
+    },
+    [loadInventory]
+  );
 
   useEffect(() => {
     if (!user) return;
     loadAllSubmissions();
   }, [user, loadAllSubmissions]);
+
+  useAdminLiveEvents(handleLiveEvent, Boolean(user), ["submissions"]);
 
   useEffect(() => {
     if (!user) return;
@@ -819,6 +845,10 @@ export default function SubmissionsPage() {
                 <div className="bg-white px-4 py-2 border border-slate-200 shadow-sm text-xs font-bold text-slate-500 uppercase tracking-widest hidden md:block">
                     Total: <span className="text-blue-900 text-sm ml-1">{displayedSubmissions.length}</span> / {submissions.length}
                 </div>
+                <span className="hidden md:inline-flex items-center gap-1.5 text-[10px] font-bold text-green-700 uppercase tracking-widest">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" aria-hidden />
+                  Live
+                </span>
             </div>
             
             <button 
