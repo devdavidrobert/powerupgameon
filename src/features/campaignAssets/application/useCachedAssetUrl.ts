@@ -1,27 +1,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { prefetchAssetUrl, resolveCachedAssetUrl } from "./campaignAssetCache";
+import { getLocalAssetUrl, prefetchAssetUrl } from "./campaignAssetCache";
 
+/** Resolves to a local blob URL only — never a remote URL. */
 export function useCachedAssetUrl(remoteUrl: string | null | undefined): string | undefined {
-  const [resolved, setResolved] = useState(() => resolveCachedAssetUrl(remoteUrl));
+  const [localUrl, setLocalUrl] = useState<string | undefined>(() => getLocalAssetUrl(remoteUrl));
 
   useEffect(() => {
     const trimmed = remoteUrl?.trim();
     if (!trimmed) {
-      setResolved(undefined);
+      setLocalUrl(undefined);
       return;
     }
 
-    const immediate = resolveCachedAssetUrl(trimmed);
-    setResolved(immediate);
-
-    if (immediate !== trimmed) return;
+    const cached = getLocalAssetUrl(trimmed);
+    if (cached) {
+      setLocalUrl(cached);
+      return;
+    }
 
     let cancelled = false;
-    void prefetchAssetUrl(trimmed).then((localUrl) => {
-      if (!cancelled && localUrl) {
-        setResolved(localUrl);
+    void prefetchAssetUrl(trimmed).then((downloaded) => {
+      if (!cancelled) {
+        setLocalUrl(downloaded ?? undefined);
       }
     });
 
@@ -30,5 +32,5 @@ export function useCachedAssetUrl(remoteUrl: string | null | undefined): string 
     };
   }, [remoteUrl]);
 
-  return resolved;
+  return localUrl;
 }

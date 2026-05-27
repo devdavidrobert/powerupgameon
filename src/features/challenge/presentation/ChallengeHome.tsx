@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import IdentityForm from "@/components/home/IdentityForm";
 import QuizBoard from "@/components/home/QuizBoard";
@@ -18,7 +18,13 @@ import {
 import {
   markChallengeCompleted,
   shouldBlockChallengeReplay,
+  hasPendingSpin,
 } from "../domain/challengeCompletion";
+import {
+  loadChallengeProgress,
+  saveChallengeProgress,
+  shouldResumeQuiz,
+} from "../domain/challengeProgress";
 import ChallengeGate, { useChallengeApiError } from "./ChallengeGate";
 import ChallengeStatusScreen from "./ChallengeStatusScreen";
 import { createEmptyAnswers } from "@/features/questions/domain/answers";
@@ -73,11 +79,53 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
   const [alreadyCompleted, setAlreadyCompleted] = useState(false);
   const [completionChecked, setCompletionChecked] = useState(false);
   const [redirectingToSpin, setRedirectingToSpin] = useState(false);
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [progressRestored, setProgressRestored] = useState(false);
+  const answersHydratedRef = useRef(false);
+
+  const persistProgress = useCallback(
+    (overrides: Partial<{
+      stage: "name" | "quiz";
+      firstName: string;
+      lastName: string;
+      answers: Array<QuestionAnswerValue | null>;
+      questionIndex: number;
+      registered: boolean;
+    }> = {}) => {
+      saveChallengeProgress({
+        campaignSlug,
+        stage: overrides.stage ?? stage,
+        firstName: overrides.firstName ?? firstName,
+        lastName: overrides.lastName ?? lastName,
+        answers: overrides.answers ?? answers,
+        questionIndex: overrides.questionIndex ?? questionIndex,
+        registered: overrides.registered ?? stage === "quiz",
+      });
+    },
+    [campaignSlug, stage, firstName, lastName, answers, questionIndex]
+  );
 
   useEffect(() => {
+    if (hasPendingSpin()) {
+      setRedirectingToSpin(true);
+      router.replace("/spin");
+      return;
+    }
+
     setAlreadyCompleted(shouldBlockChallengeReplay());
     setCompletionChecked(true);
-  }, []);
+
+    const saved = loadChallengeProgress(campaignSlug);
+    if (saved?.firstName) setFirstName(saved.firstName);
+    if (saved?.lastName) setLastName(saved.lastName);
+    if (shouldResumeQuiz(saved)) {
+      setStage("quiz");
+    }
+    if (typeof saved?.questionIndex === "number") {
+      setQuestionIndex(saved.questionIndex);
+    }
+    setProgressRestored(true);
+  }, [campaignSlug, router]);
 
   useEffect(() => {
     void settingsService.getPublic(campaignSlug).then((s) => {
@@ -90,12 +138,28 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
   }, [campaignSlug]);
 
   useEffect(() => {
-    if (questions.length > 0) {
+    if (!progressRestored || questions.length === 0 || answersHydratedRef.current) return;
+
+    const saved = loadChallengeProgress(campaignSlug);
+    if (saved?.answers?.length === questions.length) {
+      setAnswers(saved.answers);
+    } else {
       setAnswers(createEmptyAnswers(questions.length));
     }
-  }, [questions]);
 
-  if (!completionChecked || loadingQuestions) {
+    if (typeof saved?.questionIndex === "number") {
+      setQuestionIndex(Math.min(saved.questionIndex, questions.length - 1));
+    }
+
+    answersHydratedRef.current = true;
+  }, [questions, campaignSlug, progressRestored]);
+
+  useEffect(() => {
+    if (!progressRestored || hasPendingSpin() || shouldBlockChallengeReplay()) return;
+    persistProgress();
+  }, [progressRestored, persistProgress]);
+
+  if (!completionChecked || loadingQuestions || !progressRestored || redirectingToSpin) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="text-center">
@@ -112,7 +176,10 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
 
   const startQuiz = async () => {
     const success = await registerAndStart(firstName, lastName);
-    if (success) setStage("quiz");
+    if (success) {
+      setStage("quiz");
+      persistProgress({ stage: "quiz", registered: true });
+    }
   };
 
   const goToSpin = async () => {
@@ -204,9 +271,17 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
             <QuizBoard
               questions={questions}
               answers={answers}
-              setAnswers={setAnswers}
+              setAnswers={(next) => {
+                setAnswers(next);
+                persistProgress({ answers: next });
+              }}
               goToSpin={goToSpin}
               brandLogos={brandLogos}
+              initialQuestionIndex={questionIndex}
+              onQuestionIndexChange={(index) => {
+                setQuestionIndex(index);
+                persistProgress({ questionIndex: index });
+              }}
             />
           )}
         </main>

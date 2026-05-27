@@ -1,11 +1,13 @@
+import { resolveAssetFetchUrl } from "../domain/cdnAssetUrl";
+
 const blobUrls = new Map<string, string>();
 const inflight = new Map<string, Promise<string | null>>();
 
-/** Returns a blob URL when cached, otherwise the original remote URL. */
-export function resolveCachedAssetUrl(remoteUrl: string | null | undefined): string | undefined {
+/** Returns a local blob URL only when the asset has been downloaded. */
+export function getLocalAssetUrl(remoteUrl: string | null | undefined): string | undefined {
   const trimmed = remoteUrl?.trim();
   if (!trimmed) return undefined;
-  return blobUrls.get(trimmed) ?? trimmed;
+  return blobUrls.get(trimmed);
 }
 
 export function isAssetCached(remoteUrl: string): boolean {
@@ -24,7 +26,8 @@ export async function prefetchAssetUrl(remoteUrl: string): Promise<string | null
 
   const task = (async () => {
     try {
-      const response = await fetch(url);
+      const fetchUrl = resolveAssetFetchUrl(url);
+      const response = await fetch(fetchUrl);
       if (!response.ok) return null;
 
       const blob = await response.blob();

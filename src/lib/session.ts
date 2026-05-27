@@ -1,5 +1,6 @@
 // src/lib/session.ts
 import { generateUUID } from "./utils";
+import { clearChallengeProgress } from "@/features/challenge/domain/challengeProgress";
 
 /**
  * Session ID management.
@@ -62,4 +63,5 @@ export const clearSession = (): void => {
   if (typeof window === "undefined") return;
   sessionStorage.removeItem(SESSION_KEY);
   sessionStorage.removeItem(EXPIRY_KEY);
+  clearChallengeProgress();
 };

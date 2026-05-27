@@ -63,17 +63,19 @@ export default function SpinWheel() {
   useEffect(() => {
     const unsub = prizeService.subscribe(
       (data) => {
-        const sorted = data.sort((a, b) => a.order - b.order);
-        try {
-          validatePrizeIds(sorted);
-          setConfigError("");
-        } catch {
-          setConfigError(SPIN_SEGMENT_MISMATCH_MESSAGE);
-        }
-        setPrizes(sorted);
-        setLoading(false);
-        reportChallengeReady();
-        void prefetchAssetUrls(collectCampaignAssetUrls({ prizes: sorted }));
+        void (async () => {
+          const sorted = data.sort((a, b) => a.order - b.order);
+          try {
+            validatePrizeIds(sorted);
+            setConfigError("");
+          } catch {
+            setConfigError(SPIN_SEGMENT_MISMATCH_MESSAGE);
+          }
+          await prefetchAssetUrls(collectCampaignAssetUrls({ prizes: sorted }));
+          setPrizes(sorted);
+          setLoading(false);
+          reportChallengeReady();
+        })();
       },
       (err) => {
         if (!reportChallengeApiError(err)) {

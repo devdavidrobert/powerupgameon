@@ -26,6 +26,7 @@ export async function resetPlayerStorage(page: Page): Promise<void> {
       "steam_session_id",
       "steam_session_expiry",
       "steam_campaign_slug",
+      "steam_challenge_progress",
     ]) {
       sessionStorage.removeItem(key);
     }

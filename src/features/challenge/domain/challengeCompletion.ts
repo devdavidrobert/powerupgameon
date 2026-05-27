@@ -1,3 +1,5 @@
+import { clearChallengeProgress } from "./challengeProgress";
+
 const CHALLENGE_COMPLETED_KEY = "steam_challenge_completed";
 /** Must match `SPIN_TOKEN_KEY` in spin feature — player holds this until the wheel spin finishes. */
 const SPIN_TOKEN_KEY = "steam_spin_token";
@@ -5,6 +7,7 @@ const SPIN_TOKEN_KEY = "steam_spin_token";
 export function markChallengeCompleted(): void {
   if (typeof window === "undefined") return;
   sessionStorage.setItem(CHALLENGE_COMPLETED_KEY, "1");
+  clearChallengeProgress();
 }
 
 export function hasCompletedChallenge(): boolean {

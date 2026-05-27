@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearCampaignAssetCache,
+  getLocalAssetUrl,
   isAssetCached,
   prefetchAssetUrl,
   prefetchAssetUrls,
-  resolveCachedAssetUrl,
 } from "./campaignAssetCache";
 
 describe("campaignAssetCache", () => {
@@ -28,15 +28,15 @@ describe("campaignAssetCache", () => {
     vi.unstubAllGlobals();
   });
 
-  it("returns remote URL before prefetch completes", () => {
-    expect(resolveCachedAssetUrl("https://cdn.example/a.png")).toBe("https://cdn.example/a.png");
+  it("returns undefined before prefetch completes", () => {
+    expect(getLocalAssetUrl("https://cdn.example/a.png")).toBeUndefined();
   });
 
   it("stores and resolves blob URLs after prefetch", async () => {
     const localUrl = await prefetchAssetUrl("https://cdn.example/a.png");
     expect(localUrl).toBe("blob:local-image");
     expect(isAssetCached("https://cdn.example/a.png")).toBe(true);
-    expect(resolveCachedAssetUrl("https://cdn.example/a.png")).toBe("blob:local-image");
+    expect(getLocalAssetUrl("https://cdn.example/a.png")).toBe("blob:local-image");
   });
 
   it("deduplicates concurrent prefetches", async () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import QuestionAnswerInput from "@/features/questions/presentation/QuestionAnswerInput";
 import CampaignBrandLogos from "@/features/branding/presentation/CampaignBrandLogos";
 import type { BrandLogo } from "@/features/branding/domain/brandLogo";
@@ -17,6 +17,8 @@ interface QuizBoardProps {
   setAnswers: (answers: Array<QuestionAnswerValue | null>) => void;
   goToSpin: () => void;
   brandLogos: BrandLogo[];
+  initialQuestionIndex?: number;
+  onQuestionIndexChange?: (index: number) => void;
 }
 
 export default function QuizBoard({
@@ -25,9 +27,23 @@ export default function QuizBoard({
   setAnswers,
   goToSpin,
   brandLogos,
+  initialQuestionIndex = 0,
+  onQuestionIndexChange,
 }: QuizBoardProps) {
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [currentIndex, setCurrentIndex] = useState(() =>
+    Math.min(Math.max(0, initialQuestionIndex), Math.max(0, questions.length - 1))
+  );
   const [inputError, setInputError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const maxIndex = Math.max(0, questions.length - 1);
+    setCurrentIndex((prev) => Math.min(Math.max(0, initialQuestionIndex), maxIndex));
+  }, [initialQuestionIndex, questions.length]);
+
+  const setQuestionIndex = (index: number) => {
+    setCurrentIndex(index);
+    onQuestionIndexChange?.(index);
+  };
 
   const totalQuestions = questions.length;
   const currentQuestion = questions[currentIndex];
@@ -63,14 +79,14 @@ export default function QuizBoard({
       goToSpin();
     } else {
       setInputError(null);
-      setCurrentIndex((prev) => prev + 1);
+      setQuestionIndex(currentIndex + 1);
     }
   };
 
   const handlePrev = () => {
     if (currentIndex > 0) {
       setInputError(null);
-      setCurrentIndex((prev) => prev - 1);
+      setQuestionIndex(currentIndex - 1);
     }
   };
 
