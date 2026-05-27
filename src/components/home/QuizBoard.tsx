@@ -96,7 +96,8 @@ export default function QuizBoard({
         <CampaignBrandLogos
           logos={brandLogos}
           className="flex items-center gap-4 self-start"
-          logoClassName="h-8 md:h-10 w-auto object-contain"
+          logoHeightClass="h-8 md:h-10"
+          logoMaxWidthClass="max-w-[4.5rem] md:max-w-[5.5rem]"
         />
 
         <div className="flex items-center justify-between w-full border-b border-slate-100 pb-2">

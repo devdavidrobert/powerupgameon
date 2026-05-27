@@ -6,7 +6,10 @@ import type { BrandLogo } from "../domain/brandLogo";
 type CampaignBrandLogosProps = {
   logos: BrandLogo[];
   className?: string;
+  /** Shared height slot — shorter logos scale up to fill this height. */
+  logoHeightClass?: string;
   logoClassName?: string;
+  logoMaxWidthClass?: string;
   /** When true, inserts a vertical separator between two logos. */
   showSeparator?: boolean;
 };
@@ -14,7 +17,9 @@ type CampaignBrandLogosProps = {
 export default function CampaignBrandLogos({
   logos,
   className = "flex items-center justify-center gap-4",
-  logoClassName = "h-20 w-auto object-contain",
+  logoHeightClass = "h-20",
+  logoClassName = "",
+  logoMaxWidthClass = "max-w-[9rem] sm:max-w-[11rem]",
   showSeparator = true,
 }: CampaignBrandLogosProps) {
   if (logos.length === 0) return null;
@@ -25,15 +30,19 @@ export default function CampaignBrandLogos({
         <span key={`${logo.url}-${logo.sortOrder}`} className="flex items-center gap-4">
           {index > 0 && showSeparator ? (
             <span
-              className="hidden sm:block h-10 w-px bg-slate-300 shrink-0"
+              className={`hidden sm:block w-px shrink-0 self-stretch bg-slate-300 ${logoHeightClass}`}
               aria-hidden="true"
             />
           ) : null}
-          <CachedImage
-            src={logo.url}
-            alt={logo.alt?.trim() || `Partner brand ${index + 1}`}
-            className={logoClassName}
-          />
+          <span
+            className={`inline-flex shrink-0 items-center justify-center ${logoHeightClass} ${logoMaxWidthClass}`}
+          >
+            <CachedImage
+              src={logo.url}
+              alt={logo.alt?.trim() || `Partner brand ${index + 1}`}
+              className={`max-h-full max-w-full w-auto object-contain ${logoClassName}`.trim()}
+            />
+          </span>
         </span>
       ))}
     </div>

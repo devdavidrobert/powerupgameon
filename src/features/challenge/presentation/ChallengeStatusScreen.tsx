@@ -90,7 +90,8 @@ export default function ChallengeStatusScreen({
           <CampaignBrandLogos
             logos={brandLogos}
             className="flex items-center justify-center gap-4 mb-8"
-            logoClassName="h-20 w-auto object-contain mx-auto grayscale opacity-70"
+            logoHeightClass="h-20"
+            logoClassName="grayscale opacity-70"
           />
           <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
             Challenge Closed
@@ -121,7 +122,7 @@ export default function ChallengeStatusScreen({
           <CampaignBrandLogos
             logos={brandLogos}
             className="flex items-center justify-center gap-4 mb-8"
-            logoClassName="h-20 w-auto object-contain mx-auto"
+            logoHeightClass="h-20"
           />
           <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
             Coming Soon
@@ -159,7 +160,7 @@ export default function ChallengeStatusScreen({
           <CampaignBrandLogos
             logos={brandLogos}
             className="flex items-center justify-center gap-4 mb-8"
-            logoClassName="h-20 w-auto object-contain mx-auto"
+            logoHeightClass="h-20"
           />
           <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight mb-2">
             Already Played

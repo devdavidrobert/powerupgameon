@@ -33,7 +33,7 @@ export default function IdentityForm({
           <CampaignBrandLogos
             logos={brandLogos}
             className="flex items-center justify-center gap-4 mb-6"
-            logoClassName="h-20 w-auto object-contain"
+            logoHeightClass="h-20"
           />
           <div className="space-y-1">
             <h1 className="text-lg font-bold text-slate-900 tracking-tight uppercase border-b-2 border-yellow-400 pb-1 inline-block">
