@@ -12,6 +12,7 @@ interface IdentityFormProps {
   isLoading: boolean;
   brandLogos: BrandLogo[];
   locationRequired?: boolean;
+  headerTitle: string;
 }
 
 export default function IdentityForm({
@@ -23,6 +24,7 @@ export default function IdentityForm({
   isLoading,
   brandLogos,
   locationRequired = false,
+  headerTitle,
 }: IdentityFormProps) {
   return (
     <div className="h-full w-full flex flex-col items-center justify-start pt-24 pb-10 px-4 animate-fade-in overflow-hidden bg-slate-50/50">
@@ -35,7 +37,7 @@ export default function IdentityForm({
           />
           <div className="space-y-1">
             <h1 className="text-lg font-bold text-slate-900 tracking-tight uppercase border-b-2 border-yellow-400 pb-1 inline-block">
-              Player Registration
+              {headerTitle}
             </h1>
             <p className="text-slate-500 text-xs font-medium tracking-wide mt-2">
               ENTER YOUR OFFICIAL NAME TO BEGIN

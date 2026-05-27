@@ -8,7 +8,7 @@ describe("normalizeQuestion", () => {
       type: "true_false",
       order: 1,
     });
-    expect(q.options).toEqual(["True", "False"]);
+    expect(q.options).toEqual([{ label: "True" }, { label: "False" }]);
   });
 
   it("defaults multiple choice options to empty array", () => {

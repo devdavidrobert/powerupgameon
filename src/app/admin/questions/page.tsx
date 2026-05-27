@@ -19,9 +19,9 @@ function canSubmitForm(state: QuestionFormState): boolean {
   if (!state.text.trim()) return false;
   switch (state.type) {
     case "multiple_choice":
-      return (state.options ?? []).filter((o) => o.trim()).length >= 2;
+      return (state.options ?? []).filter((o) => o.label.trim()).length >= 2;
     case "true_false":
-      return true;
+      return (state.options ?? []).slice(0, 2).filter((o) => o.label.trim()).length >= 2;
     case "input":
       return true;
     case "rating":
@@ -177,7 +177,7 @@ export default function QuestionsPage() {
                   <span className="text-xs font-bold text-blue-900 bg-blue-50 px-2 py-1 uppercase tracking-widest">
                     Editing Question {index + 1}
                   </span>
-                  <AdminQuestionForm state={editForm} onChange={setEditForm} />
+                  <AdminQuestionForm state={editForm} onChange={setEditForm} questionId={editingId ?? undefined} />
                   <div className="flex gap-3 pt-2">
                     <button
                       type="button"

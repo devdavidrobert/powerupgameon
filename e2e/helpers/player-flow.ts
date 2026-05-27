@@ -56,7 +56,7 @@ export async function runPlayerFlow(page: Page, options: PlayerFlowOptions): Pro
 
   await page.goto(playerUrl(), { waitUntil: "domcontentloaded" });
 
-  await expect(page.getByRole("heading", { name: "Player Registration" })).toBeVisible({
+  await expect(page.getByRole("heading", { name: "Rider Details" })).toBeVisible({
     timeout: 30_000,
   });
 
@@ -108,14 +108,14 @@ export async function runPlayerFlow(page: Page, options: PlayerFlowOptions): Pro
   }
 
   await expect(page).toHaveURL(/\/spin/, { timeout: 15_000 });
-  await expect(page.getByRole("button", { name: "Spin to Win" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Spin Wheel to Get Some Goodies" })).toBeVisible({ timeout: 20_000 });
 
   const spinResponse = page.waitForResponse(
     (res) => res.url().includes("/spin") && res.request().method() === "POST",
     { timeout: 30_000 }
   );
 
-  await page.getByRole("button", { name: "Spin to Win" }).click();
+  await page.getByRole("button", { name: "Spin Wheel to Get Some Goodies" }).click();
 
   const spinRes = await spinResponse;
   if (!spinRes.ok()) {

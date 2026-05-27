@@ -18,6 +18,11 @@ import {
   playerOutcomeCopyForSave,
   type PlayerOutcomeCopy,
 } from "@/features/playerOutcome/domain/playerOutcomeCopy";
+import {
+  DEFAULT_REGISTRATION_FORM_HEADER,
+  registrationFormHeaderForSave,
+  resolveRegistrationFormHeader,
+} from "@/features/registration/domain/registrationForm";
 
 function toDatetimeLocalValue(value: number | string | null | undefined): string {
   if (value === null || value === undefined || value === "") return "";
@@ -45,6 +50,9 @@ export default function SettingsPage() {
   const [spinPassPercent, setSpinPassPercent] = useState("100");
   const [brandLogos, setBrandLogos] = useState<BrandLogo[]>([]);
   const [playerOutcomeCopy, setPlayerOutcomeCopy] = useState<PlayerOutcomeCopy>({});
+  const [registrationFormHeader, setRegistrationFormHeader] = useState(
+    DEFAULT_REGISTRATION_FORM_HEADER
+  );
   const [isSaving, setIsSaving] = useState(false);
 
   const fetchSettings = useCallback(async () => {
@@ -57,6 +65,9 @@ export default function SettingsPage() {
       setSpinPassPercent(String(data.spinPassPercent ?? 100));
       setBrandLogos(normalizeBrandLogos(data.brandLogos));
       setPlayerOutcomeCopy(normalizePlayerOutcomeCopy(data.playerOutcomeCopy));
+      setRegistrationFormHeader(
+        resolveRegistrationFormHeader(data.registrationFormHeader)
+      );
       setStaggerRows(
         (data.staggerSchedule ?? []).map((step) => ({
           releaseAt: toDatetimeLocalValue(step.releaseAt),
@@ -132,6 +143,7 @@ export default function SettingsPage() {
         staggerSchedule,
         brandLogos: brandLogos,
         playerOutcomeCopy: playerOutcomeCopyForSave(playerOutcomeCopy),
+        registrationFormHeader: registrationFormHeaderForSave(registrationFormHeader),
       });
       await fetchSettings();
       alert("Settings updated successfully!");
@@ -221,6 +233,31 @@ export default function SettingsPage() {
             onChange={setBrandLogos}
             disabled={isSaving}
           />
+        </section>
+
+        <section className="bg-white border border-slate-200 shadow-sm p-8 rounded-sm">
+          <div className="mb-6 border-b border-slate-100 pb-4">
+            <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
+              📝 Registration form
+            </h2>
+            <p className="text-slate-500 text-xs font-medium mt-1">
+              Heading shown at the top of the first step where players enter their name.
+            </p>
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">
+              Form header
+            </label>
+            <input
+              value={registrationFormHeader}
+              onChange={(e) => setRegistrationFormHeader(e.target.value)}
+              placeholder={DEFAULT_REGISTRATION_FORM_HEADER}
+              className="w-full bg-slate-50 border border-slate-200 p-4 text-slate-900 font-bold focus:outline-none focus:border-blue-900 rounded-sm"
+            />
+            <p className="text-[10px] text-slate-400 mt-2 font-medium">
+              Default: {DEFAULT_REGISTRATION_FORM_HEADER}
+            </p>
+          </div>
         </section>
 
         <section className="bg-white border border-slate-200 shadow-sm p-8 rounded-sm">

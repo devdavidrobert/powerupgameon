@@ -14,7 +14,7 @@ test.describe("Public player workflow (UI → API)", () => {
     test.skip(questions.length === 0, "No questions in campaign — seed data first");
 
     await page.goto(playerUrl());
-    await expect(page.getByRole("heading", { name: "Player Registration" })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "Rider Details" })).toBeVisible({
       timeout: 30_000,
     });
   });
@@ -59,7 +59,7 @@ test.describe("Public player workflow (UI → API)", () => {
 
   test("stores campaign slug in sessionStorage", async ({ page }) => {
     await page.goto(playerUrl());
-    await expect(page.getByRole("heading", { name: "Player Registration" })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "Rider Details" })).toBeVisible({
       timeout: 30_000,
     });
 

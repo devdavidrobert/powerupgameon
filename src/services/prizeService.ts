@@ -72,6 +72,12 @@ export const prizeService = {
     await api.delete(adminCampaignApiPath(`/prizes/${id}`), true);
   },
 
+  async reorder(orderedIds: string[]): Promise<void> {
+    await Promise.all(
+      orderedIds.map((id, index) => this.update(id, { order: index + 1 }))
+    );
+  },
+
   subscribe(
     callback: (prizes: Prize[]) => void,
     onError?: (error: unknown) => void

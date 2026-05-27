@@ -2,6 +2,10 @@
 
 import type { Question, QuestionAnswerValue } from "@/types/question";
 import { resolveQuestionType } from "@/features/questions/domain/normalizeQuestion";
+import {
+  defaultTrueFalseOptions,
+  optionLabel,
+} from "@/features/questions/domain/questionOptions";
 import { validateInputAnswer } from "../domain/answers";
 
 interface QuestionAnswerInputProps {
@@ -23,8 +27,11 @@ export default function QuestionAnswerInput({
 
   if (type === "multiple_choice" || type === "true_false") {
     const options =
-      question.options ??
-      (type === "true_false" ? ["True", "False"] : []);
+      question.options?.length
+        ? question.options
+        : type === "true_false"
+          ? defaultTrueFalseOptions()
+          : [];
     const selectedIndex = typeof value === "number" ? value : -1;
 
     return (
@@ -32,6 +39,8 @@ export default function QuestionAnswerInput({
         {options.map((opt, index) => {
           const isSelected = selectedIndex === index;
           const letter = String.fromCharCode(65 + index);
+          const label = optionLabel(opt);
+          const imageUrl = opt.imageUrl?.trim();
 
           return (
             <button
@@ -60,12 +69,20 @@ export default function QuestionAnswerInput({
               >
                 {letter}
               </div>
+              {imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={imageUrl}
+                  alt={label}
+                  className="w-12 h-12 md:w-14 md:h-14 object-contain flex-shrink-0 rounded border border-slate-100 bg-white"
+                />
+              ) : null}
               <span
                 className={`text-sm md:text-base transition-colors leading-tight ${
                   isSelected ? "font-bold text-slate-900" : "font-medium text-slate-600"
                 }`}
               >
-                {opt}
+                {label}
               </span>
             </button>
           );

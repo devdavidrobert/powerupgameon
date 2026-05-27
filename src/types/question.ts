@@ -21,11 +21,16 @@ export interface RatingConfig {
   maxLabel?: string;
 }
 
+export interface QuestionOption {
+  label: string;
+  imageUrl?: string | null;
+}
+
 export interface Question {
   id?: string;
   text: string;
   type?: QuestionType;
-  options?: string[];
+  options?: QuestionOption[];
   inputRules?: InputRules;
   rating?: RatingConfig;
   order: number;

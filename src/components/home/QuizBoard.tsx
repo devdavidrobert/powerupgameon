@@ -113,9 +113,11 @@ export default function QuizBoard({
           </div>
 
           <div className="flex-shrink-0 flex flex-col items-center justify-center pt-10 pb-6 px-6 md:px-12 text-center relative z-10 bg-white">
-            <span className="inline-block mb-4 px-3 py-1 bg-slate-50 text-slate-400 text-[10px] font-bold uppercase tracking-widest rounded-sm border border-slate-100">
-              {questionPromptLabel(currentQuestion)}
-            </span>
+            {questionPromptLabel(currentQuestion) ? (
+              <span className="inline-block mb-4 px-3 py-1 bg-slate-50 text-slate-400 text-[10px] font-bold uppercase tracking-widest rounded-sm border border-slate-100">
+                {questionPromptLabel(currentQuestion)}
+              </span>
+            ) : null}
             <h3 className="text-lg md:text-2xl font-bold leading-snug font-sans text-slate-900 max-w-3xl">
               {currentQuestion.text}
             </h3>

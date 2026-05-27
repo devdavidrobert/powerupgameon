@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { signOutAdmin } from "@/lib/adminSession";
 import { auth } from "@/lib/firebase";
@@ -13,6 +13,9 @@ export default function PrizesPage() {
   const [user, setUser] = useState<unknown>(null);
   const [prizes, setPrizes] = useState<Prize[]>([]);
   const [loading, setLoading] = useState(true);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [reordering, setReordering] = useState(false);
+  const dragListRef = useRef<Prize[] | null>(null);
 
   const [newPrizeName, setNewPrizeName] = useState("");
   const [newIsRealPrize, setNewIsRealPrize] = useState(true);
@@ -25,10 +28,12 @@ export default function PrizesPage() {
     try {
       const list = await prizeService.getAllAdmin();
       setPrizes(
-        list.map((p) => ({
-          ...p,
-          isRealPrize: p.isRealPrize ?? true,
-        }))
+        list
+          .map((p) => ({
+            ...p,
+            isRealPrize: p.isRealPrize ?? true,
+          }))
+          .sort((a, b) => a.order - b.order)
       );
     } catch (e) {
       console.error(e);
@@ -92,6 +97,39 @@ export default function PrizesPage() {
         return;
       }
       alert("Failed to delete prize.");
+    }
+  };
+
+  const handleDragStart = (index: number) => {
+    setDragIndex(index);
+    dragListRef.current = [...prizes];
+  };
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    if (dragIndex === null || dragIndex === index || !dragListRef.current) return;
+
+    const next = [...dragListRef.current];
+    const [moved] = next.splice(dragIndex, 1);
+    next.splice(index, 0, moved);
+    dragListRef.current = next;
+    setPrizes(next);
+    setDragIndex(index);
+  };
+
+  const handleDragEnd = async () => {
+    const ordered = dragListRef.current ?? prizes;
+    dragListRef.current = null;
+    setDragIndex(null);
+    setReordering(true);
+    try {
+      await prizeService.reorder(ordered.map((p) => p.id));
+      await loadPrizes();
+    } catch {
+      alert("Failed to save prize order.");
+      await loadPrizes();
+    } finally {
+      setReordering(false);
     }
   };
 
@@ -174,14 +212,33 @@ export default function PrizesPage() {
         </div>
 
         <div className="space-y-6">
-          <h3 className="text-sm font-bold text-slate-500 uppercase tracking-widest">
-            Current Wheel Segments ({prizes.length})
-          </h3>
+          <div className="flex items-center justify-between pb-4 border-b border-slate-200 mb-6">
+            <h3 className="text-sm font-bold text-slate-500 uppercase tracking-widest">
+              Current Wheel Segments ({prizes.length})
+            </h3>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+              {reordering ? "Saving order..." : "Drag to reorder"}
+            </p>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {prizes.map((p, i) => (
-              <div key={p.id} className="bg-white border border-slate-200 p-6 hover:shadow-md transition">
+              <div
+                key={p.id}
+                draggable={editingId !== p.id && !reordering}
+                onDragStart={() => handleDragStart(i)}
+                onDragOver={(e) => handleDragOver(e, i)}
+                onDragEnd={() => void handleDragEnd()}
+                className={`bg-white border border-slate-200 p-6 hover:shadow-md transition cursor-grab active:cursor-grabbing ${
+                  dragIndex === i ? "opacity-60 ring-2 ring-blue-900 ring-offset-2" : ""
+                }`}
+              >
                 <div className="flex justify-between items-start mb-4">
-                  <span className="text-3xl font-black text-slate-200">{i + 1}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-slate-300 select-none" title="Drag to reorder">
+                      ⠿
+                    </span>
+                    <span className="text-3xl font-black text-slate-200">{i + 1}</span>
+                  </div>
                   <div className="flex items-center gap-2">
                     {p.isRealPrize ? (
                       <span className="inline-flex items-center px-3 py-1 text-xs font-bold text-green-800 bg-green-100 rounded-full">

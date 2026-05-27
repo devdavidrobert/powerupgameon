@@ -26,6 +26,11 @@ import { submissionService } from "@/services/submissionService";
 import { settingsService } from "@/services/settingsService";
 import { getSessionId, clearSession } from "@/lib/session";
 import { ApiError } from "@/lib/apiClient";
+import {
+  DEFAULT_REGISTRATION_FORM_HEADER,
+  registrationFormHeaderForSave,
+  resolveRegistrationFormHeader,
+} from "@/features/registration/domain/registrationForm";
 
 type ChallengeHomeProps = {
   campaignSlug: string;
@@ -59,6 +64,9 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
   const [playerOutcomeCopy, setPlayerOutcomeCopy] = useState<ResolvedPlayerOutcomeCopy>(() =>
     resolvePlayerOutcomeCopy(null)
   );
+  const [registrationFormHeader, setRegistrationFormHeader] = useState(
+    DEFAULT_REGISTRATION_FORM_HEADER
+  );
   const [alreadyCompleted, setAlreadyCompleted] = useState(false);
   const [completionChecked, setCompletionChecked] = useState(false);
 
@@ -72,6 +80,7 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
       setSpinPassPercent(s.spinPassPercent ?? 100);
       setBrandLogos(resolveDisplayBrandLogos(normalizeBrandLogos(s.brandLogos)));
       setPlayerOutcomeCopy(resolvePlayerOutcomeCopy(normalizePlayerOutcomeCopy(s.playerOutcomeCopy)));
+      setRegistrationFormHeader(resolveRegistrationFormHeader(s.registrationFormHeader));
       setRequiresGeolocation(campaignRequiresGeolocation(s.hasGeofenceLocations));
     });
   }, [campaignSlug]);
@@ -179,6 +188,7 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
               isLoading={isRegistering}
               brandLogos={brandLogos}
               locationRequired={requiresGeolocation}
+              headerTitle={registrationFormHeader}
             />
           )}
           {stage === "quiz" && (

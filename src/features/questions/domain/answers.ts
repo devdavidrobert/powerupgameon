@@ -58,10 +58,10 @@ export function validateInputAnswer(text: string, rules?: InputRules): string | 
   return null;
 }
 
-export function questionPromptLabel(question: Question): string {
+export function questionPromptLabel(question: Question): string | null {
   switch (resolveQuestionType(question)) {
     case "input":
-      return "Enter your answer";
+      return null;
     case "rating":
       return "Select a rating";
     case "true_false":

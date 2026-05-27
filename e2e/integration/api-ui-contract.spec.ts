@@ -63,7 +63,7 @@ test.describe("API ↔ UI contract", () => {
     });
 
     await page.goto(playerUrl());
-    await expect(page.getByRole("heading", { name: "Player Registration" })).toBeVisible({
+    await expect(page.getByRole("heading", { name: "Rider Details" })).toBeVisible({
       timeout: 30_000,
     });
 

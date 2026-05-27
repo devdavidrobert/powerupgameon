@@ -278,7 +278,7 @@ export function useSpinWheel(prizes: Prize[]): UseSpinWheelResult {
       ? "Spinning..."
       : phase === "done"
         ? "Prize Claimed"
-        : "Spin to Win";
+        : "Spin Wheel to Get Some Goodies";
 
   return {
     phase,

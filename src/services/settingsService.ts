@@ -6,6 +6,7 @@ import { api } from "@/lib/apiClient";
 import { adminCampaignApiPath, campaignApiPath } from "@/lib/campaign";
 import type { BrandLogo } from "@/features/branding/domain/brandLogo";
 import type { PlayerOutcomeCopy } from "@/features/playerOutcome/domain/playerOutcomeCopy";
+import { resolveRegistrationFormHeader } from "@/features/registration/domain/registrationForm";
 
 export type StaggerMode = "linear" | "stepped" | "immediate";
 export type GeoEnforcement = "reject" | "flag";
@@ -26,6 +27,7 @@ export interface GameSettings {
   geoEnforcement?: GeoEnforcement;
   brandLogos?: BrandLogo[] | null;
   playerOutcomeCopy?: PlayerOutcomeCopy | null;
+  registrationFormHeader?: string | null;
   /** True when the campaign has at least one enabled geofence location. */
   hasGeofenceLocations?: boolean;
 }
@@ -44,7 +46,14 @@ export const settingsService = {
   async getPublic(
     campaignSlug?: string
   ): Promise<
-    Pick<GameSettings, "spinPassPercent" | "brandLogos" | "playerOutcomeCopy" | "hasGeofenceLocations">
+    Pick<
+      GameSettings,
+      | "spinPassPercent"
+      | "brandLogos"
+      | "playerOutcomeCopy"
+      | "registrationFormHeader"
+      | "hasGeofenceLocations"
+    >
   > {
     const res = await api.get<ApiResponse<GameSettings>>(
       campaignApiPath("/settings", campaignSlug)
@@ -53,6 +62,7 @@ export const settingsService = {
       spinPassPercent: res.data?.spinPassPercent ?? 100,
       brandLogos: res.data?.brandLogos ?? [],
       playerOutcomeCopy: res.data?.playerOutcomeCopy ?? {},
+      registrationFormHeader: resolveRegistrationFormHeader(res.data?.registrationFormHeader),
       hasGeofenceLocations: res.data?.hasGeofenceLocations ?? false,
     };
   },
@@ -66,6 +76,7 @@ export const settingsService = {
     geoEnforcement?: GeoEnforcement;
     brandLogos?: BrandLogo[] | null;
     playerOutcomeCopy?: PlayerOutcomeCopy | null;
+    registrationFormHeader?: string;
   }): Promise<GameSettings> {
     const res = await api.put<ApiResponse<GameSettings>>(
       adminCampaignApiPath("/settings"),

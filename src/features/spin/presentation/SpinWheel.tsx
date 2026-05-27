@@ -113,8 +113,9 @@ export default function SpinWheel() {
     <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 p-4 font-sans">
       <div className="text-center mb-10 space-y-2">
         <h1 className="text-2xl md:text-3xl font-black text-slate-800 uppercase tracking-tight">
-          Good Luck, {name}!
+          Your Rewards Await You
         </h1>
+        <p className="text-sm font-semibold text-slate-500">{name}, spin the wheel to get some goodies!</p>
         <div className="inline-block bg-white px-4 py-2 rounded-full border border-slate-200 shadow-sm text-sm font-bold text-slate-500">
           Score:{" "}
           <span className="text-blue-900">

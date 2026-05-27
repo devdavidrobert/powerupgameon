@@ -1,7 +1,9 @@
 import type { Question, QuestionType } from "@/types/question";
 import { defaultInputRules, defaultRatingConfig } from "@/types/question";
-
-const TRUE_FALSE_OPTIONS = ["True", "False"];
+import {
+  defaultTrueFalseOptions,
+  parseQuestionOptions,
+} from "./questionOptions";
 
 /** Infer type for legacy Firestore rows missing `type`. */
 export function resolveQuestionType(q: Question): QuestionType {
@@ -10,7 +12,7 @@ export function resolveQuestionType(q: Question): QuestionType {
   if (q.inputRules != null) return "input";
   const opts = q.options ?? [];
   if (opts.length === 2) {
-    const normalized = opts.map((o) => o.trim().toLowerCase());
+    const normalized = opts.map((o) => o.label.trim().toLowerCase());
     if (normalized.includes("true") && normalized.includes("false")) {
       return "true_false";
     }
@@ -23,13 +25,14 @@ export function normalizeQuestion(q: Question): Question {
   const type = resolveQuestionType(q);
 
   switch (type) {
-    case "true_false":
+    case "true_false": {
+      const parsed = parseQuestionOptions(q.options as unknown[]);
       return {
         ...q,
         type,
-        options:
-          q.options && q.options.length >= 2 ? q.options : [...TRUE_FALSE_OPTIONS],
+        options: parsed.length >= 2 ? parsed : defaultTrueFalseOptions(),
       };
+    }
     case "rating": {
       const rating = q.rating ?? defaultRatingConfig();
       return {
@@ -54,7 +57,7 @@ export function normalizeQuestion(q: Question): Question {
       return {
         ...q,
         type: "multiple_choice",
-        options: Array.isArray(q.options) ? q.options : [],
+        options: parseQuestionOptions(q.options as unknown[]),
       };
   }
 }

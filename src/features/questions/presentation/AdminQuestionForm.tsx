@@ -1,11 +1,19 @@
 "use client";
 
-import type { AdminQuestion, InputValueMode, QuestionType } from "@/types/question";
+import type { AdminQuestion, InputValueMode, QuestionOption, QuestionType } from "@/types/question";
 import {
   defaultInputRules,
   defaultRatingConfig,
   questionTypeOf,
 } from "@/types/question";
+import {
+  defaultTrueFalseOptions,
+  emptyMultipleChoiceOptions,
+  optionLabel,
+  optionsToPayload,
+  parseQuestionOptions,
+} from "@/features/questions/domain/questionOptions";
+import OptionImageUpload from "./OptionImageUpload";
 
 const QUESTION_TYPES: { value: QuestionType; label: string }[] = [
   { value: "multiple_choice", label: "Multiple choice" },
@@ -24,7 +32,7 @@ const INPUT_MODES: { value: InputValueMode; label: string }[] = [
 export type QuestionFormState = {
   text: string;
   type: QuestionType;
-  options: string[];
+  options: QuestionOption[];
   correctIndex: number;
   correctAnswer: string;
   correctRating: number | null;
@@ -33,10 +41,25 @@ export type QuestionFormState = {
 };
 
 export function questionToFormState(q: AdminQuestion): QuestionFormState {
+  const type = questionTypeOf(q);
+  const parsed = parseQuestionOptions(q.options as unknown[]);
+
+  let options: QuestionOption[];
+  if (type === "true_false") {
+    options = parsed.length >= 2 ? parsed : defaultTrueFalseOptions();
+  } else if (type === "multiple_choice") {
+    options = parsed.length ? parsed : emptyMultipleChoiceOptions();
+    while (options.length < 4) {
+      options.push({ label: "" });
+    }
+  } else {
+    options = parsed;
+  }
+
   return {
     text: q.text,
-    type: questionTypeOf(q),
-    options: q.options?.length ? [...q.options] : ["", "", "", ""],
+    type,
+    options,
     correctIndex: q.correctIndex ?? 0,
     correctAnswer: q.correctAnswer ?? "",
     correctRating: q.correctRating ?? null,
@@ -50,7 +73,7 @@ export function emptyFormState(order: number): QuestionFormState {
   return {
     text: "",
     type: "multiple_choice",
-    options: ["", "", "", ""],
+    options: emptyMultipleChoiceOptions(),
     correctIndex: 0,
     correctAnswer: "",
     correctRating: null,
@@ -63,8 +86,15 @@ export function formStateToPayload(state: QuestionFormState): Partial<AdminQuest
   const base = { text: state.text.trim(), type: state.type };
 
   switch (state.type) {
-    case "true_false":
-      return { ...base, correctIndex: state.correctIndex };
+    case "true_false": {
+      const labels =
+        state.options.length >= 2 ? state.options.slice(0, 2) : defaultTrueFalseOptions();
+      return {
+        ...base,
+        options: optionsToPayload(labels),
+        correctIndex: state.correctIndex,
+      };
+    }
     case "rating": {
       const payload: Partial<AdminQuestion> = { ...base, rating: state.rating };
       if (state.correctRating != null) {
@@ -81,7 +111,7 @@ export function formStateToPayload(state: QuestionFormState): Partial<AdminQuest
     default:
       return {
         ...base,
-        options: (state.options ?? []).map((o) => o.trim()).filter(Boolean),
+        options: optionsToPayload(state.options ?? []),
         correctIndex: state.correctIndex,
       };
   }
@@ -90,10 +120,18 @@ export function formStateToPayload(state: QuestionFormState): Partial<AdminQuest
 interface AdminQuestionFormProps {
   state: QuestionFormState;
   onChange: (state: QuestionFormState) => void;
+  /** Required for option image uploads when editing an existing question. */
+  questionId?: string;
 }
 
-export default function AdminQuestionForm({ state, onChange }: AdminQuestionFormProps) {
+export default function AdminQuestionForm({ state, onChange, questionId }: AdminQuestionFormProps) {
   const set = (patch: Partial<QuestionFormState>) => onChange({ ...state, ...patch });
+
+  const updateOption = (index: number, patch: Partial<QuestionOption>) => {
+    const options = [...state.options];
+    options[index] = { ...options[index], ...patch };
+    set({ options });
+  };
 
   return (
     <div className="space-y-6">
@@ -107,7 +145,11 @@ export default function AdminQuestionForm({ state, onChange }: AdminQuestionForm
             const type = e.target.value as QuestionType;
             const patch: Partial<QuestionFormState> = { type };
             if (type === "multiple_choice" && !state.options?.length) {
-              patch.options = ["", "", "", ""];
+              patch.options = emptyMultipleChoiceOptions();
+            }
+            if (type === "true_false") {
+              patch.options = defaultTrueFalseOptions();
+              patch.correctIndex = 0;
             }
             set(patch);
           }}
@@ -142,44 +184,88 @@ export default function AdminQuestionForm({ state, onChange }: AdminQuestionForm
                   key={i}
                   className={`relative ${state.correctIndex === i ? "ring-2 ring-green-500 ring-offset-2" : ""}`}
                 >
-                  <div className="absolute left-0 top-0 bottom-0 w-10 flex items-center justify-center border-r border-slate-200 bg-slate-100 text-slate-500 font-bold text-xs">
+                  <div className="absolute left-0 top-0 bottom-0 w-10 flex items-center justify-center border-r border-slate-200 bg-slate-100 text-slate-500 font-bold text-xs z-10">
                     {String.fromCharCode(65 + i)}
                   </div>
-                  <input
-                    value={opt}
-                    onChange={(e) => {
-                      const options = [...state.options];
-                      options[i] = e.target.value;
-                      set({ options });
-                    }}
-                    placeholder={`Option ${i + 1}`}
-                    className="w-full pl-14 pr-12 py-3 bg-white border border-slate-200 text-sm focus:outline-none focus:border-blue-900"
-                  />
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                    <input
-                      type="radio"
-                      name="correct-option"
-                      checked={state.correctIndex === i}
-                      onChange={() => set({ correctIndex: i })}
-                      className="w-4 h-4 text-blue-900"
-                    />
+                  <div className="pl-12 pr-3 py-3 bg-white border border-slate-200 space-y-2">
+                    <div className="flex items-start gap-2">
+                      <input
+                        value={opt.label}
+                        onChange={(e) => updateOption(i, { label: e.target.value })}
+                        placeholder={`Option ${i + 1}`}
+                        className="flex-1 py-1 text-sm focus:outline-none focus:border-b focus:border-blue-900"
+                      />
+                      <input
+                        type="radio"
+                        name="correct-option"
+                        checked={state.correctIndex === i}
+                        onChange={() => set({ correctIndex: i })}
+                        className="w-4 h-4 text-blue-900 mt-1"
+                        title="Mark as correct"
+                      />
+                    </div>
+                    {questionId ? (
+                      <OptionImageUpload
+                        questionId={questionId}
+                        optionIndex={i}
+                        imageUrl={opt.imageUrl}
+                        optionLabel={opt.label}
+                        onUploaded={(imageUrl) => updateOption(i, { imageUrl })}
+                      />
+                    ) : (
+                      <p className="text-[10px] text-slate-400 italic">
+                        Save the question first to upload option images.
+                      </p>
+                    )}
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="flex gap-6">
-              {["True", "False"].map((label, i) => (
-                <label key={label} className="flex items-center gap-2 font-bold text-slate-700">
-                  <input
-                    type="radio"
-                    name="true-false-correct"
-                    checked={state.correctIndex === i}
-                    onChange={() => set({ correctIndex: i })}
-                  />
-                  {label} is correct
-                </label>
-              ))}
+            <div className="space-y-4">
+              <p className="text-xs text-slate-500">
+                Customize the labels for each choice (e.g. Yes / No, Agree / Disagree).
+              </p>
+              {(state.options.length >= 2 ? state.options.slice(0, 2) : defaultTrueFalseOptions()).map(
+                (opt, i) => (
+                  <div
+                    key={i}
+                    className={`flex flex-wrap items-start gap-4 p-4 border border-slate-200 bg-white ${
+                      state.correctIndex === i ? "ring-2 ring-green-500 ring-offset-2" : ""
+                    }`}
+                  >
+                    <div className="flex-1 min-w-[10rem] space-y-2">
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase">
+                        Choice {i + 1} label
+                      </label>
+                      <input
+                        value={opt.label}
+                        onChange={(e) => updateOption(i, { label: e.target.value })}
+                        placeholder={i === 0 ? "True" : "False"}
+                        className="w-full p-2 border border-slate-200 text-sm focus:outline-none focus:border-blue-900"
+                      />
+                      {questionId ? (
+                        <OptionImageUpload
+                          questionId={questionId}
+                          optionIndex={i}
+                          imageUrl={opt.imageUrl}
+                          optionLabel={opt.label}
+                          onUploaded={(imageUrl) => updateOption(i, { imageUrl })}
+                        />
+                      ) : null}
+                    </div>
+                    <label className="flex items-center gap-2 font-bold text-slate-700 pt-6">
+                      <input
+                        type="radio"
+                        name="true-false-correct"
+                        checked={state.correctIndex === i}
+                        onChange={() => set({ correctIndex: i })}
+                      />
+                      is correct
+                    </label>
+                  </div>
+                )
+              )}
             </div>
           )}
         </div>
@@ -360,19 +446,24 @@ export default function AdminQuestionForm({ state, onChange }: AdminQuestionForm
 
 export function AdminQuestionSummary({ q }: { q: AdminQuestion }) {
   const type = questionTypeOf(q);
+  const options = parseQuestionOptions(q.options as unknown[]);
   return (
     <div className="pl-12 space-y-2">
       <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{type.replace("_", " ")}</p>
       {type === "multiple_choice" || type === "true_false" ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2">
-          {(q.options ?? []).map((opt, i) => (
+          {options.map((opt, i) => (
             <p
               key={`${q.id ?? q.text}-opt-${i}`}
               className={`text-sm flex items-center gap-2 ${
                 i === q.correctIndex ? "text-green-700 font-bold" : "text-slate-500"
               }`}
             >
-              {String.fromCharCode(65 + i)}. {opt}
+              {String.fromCharCode(65 + i)}. {optionLabel(opt)}
+              {opt.imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={opt.imageUrl} alt="" className="h-6 w-6 object-contain" />
+              ) : null}
             </p>
           ))}
         </div>
