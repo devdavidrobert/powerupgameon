@@ -3,6 +3,7 @@ import {
   clearChallengeProgress,
   loadChallengeProgress,
   saveChallengeProgress,
+  shouldPersistChallengeProgress,
   shouldResumeQuiz,
 } from "./challengeProgress";
 
@@ -67,5 +68,12 @@ describe("challengeProgress", () => {
     });
     clearChallengeProgress();
     expect(loadChallengeProgress("summer-game")).toBeNull();
+  });
+
+  it("blocks quiz persistence until answers are hydrated", () => {
+    expect(shouldPersistChallengeProgress("name", 0, 0)).toBe(true);
+    expect(shouldPersistChallengeProgress("quiz", 0, 0)).toBe(false);
+    expect(shouldPersistChallengeProgress("quiz", 3, 0)).toBe(false);
+    expect(shouldPersistChallengeProgress("quiz", 3, 3)).toBe(true);
   });
 });

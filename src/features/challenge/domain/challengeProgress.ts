@@ -83,3 +83,13 @@ export function clearChallengeProgress(): void {
 export function shouldResumeQuiz(progress: ChallengeProgress | null): progress is ChallengeProgress {
   return Boolean(progress?.registered && progress.stage === "quiz");
 }
+
+/** Avoid persisting quiz progress before saved answers are hydrated on refresh. */
+export function shouldPersistChallengeProgress(
+  stage: ChallengeStage,
+  questionCount: number,
+  answerCount: number
+): boolean {
+  if (stage !== "quiz") return true;
+  return questionCount > 0 && answerCount === questionCount;
+}

@@ -23,6 +23,7 @@ import {
 import {
   loadChallengeProgress,
   saveChallengeProgress,
+  shouldPersistChallengeProgress,
   shouldResumeQuiz,
 } from "../domain/challengeProgress";
 import ChallengeGate, { useChallengeApiError } from "./ChallengeGate";
@@ -156,8 +157,9 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
 
   useEffect(() => {
     if (!progressRestored || hasPendingSpin() || shouldBlockChallengeReplay()) return;
+    if (!shouldPersistChallengeProgress(stage, questions.length, answers.length)) return;
     persistProgress();
-  }, [progressRestored, persistProgress]);
+  }, [progressRestored, persistProgress, stage, questions.length, answers.length]);
 
   if (!completionChecked || loadingQuestions || !progressRestored || redirectingToSpin) {
     return (

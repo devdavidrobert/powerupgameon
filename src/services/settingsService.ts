@@ -30,6 +30,8 @@ export interface GameSettings {
   registrationFormHeader?: string | null;
   /** True when the campaign has at least one enabled geofence location. */
   hasGeofenceLocations?: boolean;
+  /** Cooldown before the same IP can register, submit, or spin again (seconds). */
+  ipRateLimitWindowSecs?: number;
 }
 
 interface ApiResponse<T> {
@@ -77,6 +79,7 @@ export const settingsService = {
     brandLogos?: BrandLogo[] | null;
     playerOutcomeCopy?: PlayerOutcomeCopy | null;
     registrationFormHeader?: string;
+    ipRateLimitWindowSecs?: number;
   }): Promise<GameSettings> {
     const res = await api.put<ApiResponse<GameSettings>>(
       adminCampaignApiPath("/settings"),

@@ -23,6 +23,11 @@ import {
   registrationFormHeaderForSave,
   resolveRegistrationFormHeader,
 } from "@/features/registration/domain/registrationForm";
+import {
+  ipRateLimitMinutesFromSecs,
+  ipRateLimitSecsFromMinutes,
+  validateIpRateLimitMinutes,
+} from "@/features/settings/domain/ipRateLimit";
 
 function toDatetimeLocalValue(value: number | string | null | undefined): string {
   if (value === null || value === undefined || value === "") return "";
@@ -53,6 +58,7 @@ export default function SettingsPage() {
   const [registrationFormHeader, setRegistrationFormHeader] = useState(
     DEFAULT_REGISTRATION_FORM_HEADER
   );
+  const [ipRateLimitMinutes, setIpRateLimitMinutes] = useState("60");
   const [isSaving, setIsSaving] = useState(false);
 
   const fetchSettings = useCallback(async () => {
@@ -68,6 +74,7 @@ export default function SettingsPage() {
       setRegistrationFormHeader(
         resolveRegistrationFormHeader(data.registrationFormHeader)
       );
+      setIpRateLimitMinutes(String(ipRateLimitMinutesFromSecs(data.ipRateLimitWindowSecs)));
       setStaggerRows(
         (data.staggerSchedule ?? []).map((step) => ({
           releaseAt: toDatetimeLocalValue(step.releaseAt),
@@ -102,6 +109,13 @@ export default function SettingsPage() {
     const spinPass = Number(spinPassPercent);
     if (Number.isNaN(spinPass) || spinPass < 0 || spinPass > 100) {
       alert("Spin pass score must be between 0 and 100.");
+      return;
+    }
+
+    const ipMinutes = Number(ipRateLimitMinutes);
+    const ipRateLimitError = validateIpRateLimitMinutes(ipMinutes);
+    if (ipRateLimitError) {
+      alert(ipRateLimitError);
       return;
     }
 
@@ -144,6 +158,7 @@ export default function SettingsPage() {
         brandLogos: brandLogos,
         playerOutcomeCopy: playerOutcomeCopyForSave(playerOutcomeCopy),
         registrationFormHeader: registrationFormHeaderForSave(registrationFormHeader),
+        ipRateLimitWindowSecs: ipRateLimitSecsFromMinutes(ipMinutes),
       });
       await fetchSettings();
       alert("Settings updated successfully!");
@@ -300,6 +315,36 @@ export default function SettingsPage() {
               onChange={(e) => setSpinPassPercent(e.target.value)}
               className="w-full max-w-xs bg-slate-50 border border-slate-200 p-4 text-slate-900 font-bold focus:outline-none focus:border-blue-900 rounded-sm"
             />
+          </div>
+        </section>
+
+        <section className="bg-white border border-slate-200 shadow-sm p-8 rounded-sm">
+          <div className="mb-6 border-b border-slate-100 pb-4">
+            <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight flex items-center gap-2">
+              🛡️ Play-again cooldown
+            </h2>
+            <p className="text-slate-500 text-xs font-medium mt-1">
+              How long a player must wait before the same IP can register, submit, or spin again on
+              this campaign. Attempt limits per action are configured in the API environment
+              (REGISTRATION_RATE_LIMIT_MAX, SUBMISSION_RATE_LIMIT_MAX, SPIN_RATE_LIMIT_MAX).
+            </p>
+          </div>
+          <div className="mb-2">
+            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">
+              Play again after (minutes)
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={10080}
+              value={ipRateLimitMinutes}
+              onChange={(e) => setIpRateLimitMinutes(e.target.value)}
+              className="w-full max-w-xs bg-slate-50 border border-slate-200 p-4 text-slate-900 font-bold focus:outline-none focus:border-blue-900 rounded-sm"
+            />
+            <p className="text-[10px] text-slate-400 mt-2 font-medium">
+              Default is 60 minutes (1 hour). Set to 1440 for 24 hours. Minimum 1 minute, maximum 7
+              days.
+            </p>
           </div>
         </section>
 
