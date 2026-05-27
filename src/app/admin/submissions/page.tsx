@@ -43,6 +43,15 @@ function prizeDisplayForSubmission(
   return { kind: "unknown", label };
 }
 
+function submissionHasFulfillablePrize(
+  sub: { prize: string; prizeId?: string; isRealPrize?: boolean },
+  prizesById: Map<string, Prize>,
+  prizesByName: Map<string, Prize>
+) {
+  const display = prizeDisplayForSubmission(sub, prizesById, prizesByName);
+  return display.kind === "real" || display.kind === "consolation";
+}
+
 type PrizeInventorySummary = {
   prizeId: string;
   prizeName: string;
@@ -252,6 +261,7 @@ export default function SubmissionsPage() {
   const [allPrizes, setAllPrizes] = useState<Prize[]>([]);
 
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
+  const [updatingPrizeGivenId, setUpdatingPrizeGivenId] = useState<string | null>(null);
 
   const [winnerCount, setWinnerCount] = useState<number>(1);
   const [minScoreFilter, setMinScoreFilter] = useState<number>(0);
@@ -370,6 +380,7 @@ export default function SubmissionsPage() {
       "Percentage",
       "Prize",
       "Prize Type",
+      "Prize Given",
       "Geo Status",
       "Location",
       "Date",
@@ -403,6 +414,11 @@ export default function SubmissionsPage() {
         `${sub.percentage}%`,
         prize.label,
         prizeType,
+        submissionHasFulfillablePrize(sub, prizesById, prizesByName)
+          ? sub.prizeGiven
+            ? "Yes"
+            : "No"
+          : "",
         sub.geoStatus || "",
         `"${locationLabel}"`,
         d,
@@ -433,6 +449,23 @@ export default function SubmissionsPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+  };
+
+  const togglePrizeGiven = async (sub: Submission) => {
+    setUpdatingPrizeGivenId(sub.id);
+    const next = !sub.prizeGiven;
+    try {
+      await submissionService.updatePrizeGiven(sub.id, next);
+      setSubmissions((prev) =>
+        prev.map((s) => (s.id === sub.id ? { ...s, prizeGiven: next } : s))
+      );
+    } catch (err: unknown) {
+      console.error(err);
+      const msg = err instanceof Error ? err.message : "Failed to update prize status.";
+      alert(msg);
+    } finally {
+      setUpdatingPrizeGivenId(null);
+    }
   };
 
   const handleDelete = async (submissionId: string, fullName: string) => {
@@ -813,6 +846,7 @@ export default function SubmissionsPage() {
                         <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Player Name</th>
                         <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest text-center">Score</th>
                         <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Prize Won</th>
+                        <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest text-center">Given</th>
                         <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Geo Status</th>
                         <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Location</th>
                         <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest text-right">Timestamp</th>
@@ -825,7 +859,9 @@ export default function SubmissionsPage() {
                     {displayedSubmissions.map((sub, index) => (
                     <tr
                         key={sub.id}
-                        className="hover:bg-blue-50/50 transition-colors group"
+                        className={`transition-colors group ${
+                          sub.prizeGiven ? "bg-green-50/30" : "hover:bg-blue-50/50"
+                        }`}
                     >
                         <td className="px-6 py-4">
                             <span className="text-xs font-bold text-slate-400 font-mono">
@@ -885,6 +921,67 @@ export default function SubmissionsPage() {
                                 </div>
                               );
                             })()}
+                        </td>
+                        <td className="px-6 py-4 text-center">
+                          {submissionHasFulfillablePrize(sub, prizesById, prizesByName) ? (
+                            <button
+                              type="button"
+                              disabled={updatingPrizeGivenId === sub.id}
+                              onClick={() => togglePrizeGiven(sub)}
+                              className={`
+                                relative w-6 h-6 border-2 rounded transition-all flex items-center justify-center mx-auto
+                                ${updatingPrizeGivenId === sub.id ? "opacity-50 cursor-wait" : "cursor-pointer"}
+                                ${
+                                  sub.prizeGiven
+                                    ? "bg-green-500 border-green-500"
+                                    : "bg-white border-slate-300 hover:border-green-400"
+                                }
+                              `}
+                              aria-label={
+                                sub.prizeGiven
+                                  ? "Mark prize not given"
+                                  : "Mark prize as given"
+                              }
+                            >
+                              {updatingPrizeGivenId === sub.id ? (
+                                <svg
+                                  className="animate-spin w-3 h-3 text-white"
+                                  viewBox="0 0 24 24"
+                                >
+                                  <circle
+                                    className="opacity-25"
+                                    cx="12"
+                                    cy="12"
+                                    r="10"
+                                    stroke="currentColor"
+                                    strokeWidth="4"
+                                    fill="none"
+                                  />
+                                  <path
+                                    className="opacity-75"
+                                    fill="currentColor"
+                                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                                  />
+                                </svg>
+                              ) : sub.prizeGiven ? (
+                                <svg
+                                  className="w-4 h-4 text-white"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  viewBox="0 0 24 24"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={3}
+                                    d="M5 13l4 4L19 7"
+                                  />
+                                </svg>
+                              ) : null}
+                            </button>
+                          ) : (
+                            <span className="text-slate-300 text-xs">—</span>
+                          )}
                         </td>
                         <td className="px-6 py-4">
                             <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">

@@ -10,6 +10,7 @@ import {
   optionsToPayload,
   parseQuestionOptions,
 } from "@/features/questions/domain/questionOptions";
+import { ratingConfigWithLabels } from "@/features/questions/domain/ratingLabels";
 
 export type QuestionFormState = {
   text: string;
@@ -105,7 +106,10 @@ export function formStateToPayload(state: QuestionFormState): Partial<AdminQuest
       };
     }
     case "rating": {
-      const payload: Partial<AdminQuestion> = { ...base, rating: state.rating };
+      const payload: Partial<AdminQuestion> = {
+        ...base,
+        rating: ratingConfigWithLabels(state.rating),
+      };
       if (state.correctRating != null) {
         payload.correctRating = state.correctRating;
       }

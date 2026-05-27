@@ -59,5 +59,5 @@ export function defaultInputRules(): InputRules {
 }
 
 export function defaultRatingConfig(): RatingConfig {
-  return { min: 1, max: 5, minLabel: "Low", maxLabel: "High" };
+  return { min: 1, max: 5 };
 }

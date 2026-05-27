@@ -1,5 +1,6 @@
 import type { Question, QuestionType } from "@/types/question";
 import { defaultInputRules, defaultRatingConfig } from "@/types/question";
+import { ratingConfigWithLabels } from "./ratingLabels";
 import {
   defaultTrueFalseOptions,
   parseQuestionOptions,
@@ -34,16 +35,11 @@ export function normalizeQuestion(q: Question): Question {
       };
     }
     case "rating": {
-      const rating = q.rating ?? defaultRatingConfig();
+      const rating = ratingConfigWithLabels(q.rating ?? defaultRatingConfig());
       return {
         ...q,
         type,
-        rating: {
-          min: rating.min ?? 1,
-          max: rating.max ?? 5,
-          minLabel: rating.minLabel,
-          maxLabel: rating.maxLabel,
-        },
+        rating,
       };
     }
     case "input":

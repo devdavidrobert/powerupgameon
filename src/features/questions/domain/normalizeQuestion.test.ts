@@ -29,4 +29,19 @@ describe("normalizeQuestion", () => {
       })
     ).toBe("rating");
   });
+
+  it("preserves rating endpoint labels from API", () => {
+    const q = normalizeQuestion({
+      text: "Rate us",
+      type: "rating",
+      rating: { min: 1, max: 10, minLabel: "Poor", maxLabel: "Excellent" },
+      order: 1,
+    });
+    expect(q.rating).toEqual({
+      min: 1,
+      max: 10,
+      minLabel: "Poor",
+      maxLabel: "Excellent",
+    });
+  });
 });

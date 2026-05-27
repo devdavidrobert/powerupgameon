@@ -394,6 +394,7 @@ export default function AdminQuestionForm({ state, onChange, questionId }: Admin
                     rating: { ...defaultRatingConfig(), ...state.rating, minLabel: e.target.value },
                   })
                 }
+                placeholder="e.g. Low"
                 className="w-full p-2 border border-slate-200 bg-white text-sm"
               />
             </div>
@@ -408,6 +409,7 @@ export default function AdminQuestionForm({ state, onChange, questionId }: Admin
                     rating: { ...defaultRatingConfig(), ...state.rating, maxLabel: e.target.value },
                   })
                 }
+                placeholder="e.g. High"
                 className="w-full p-2 border border-slate-200 bg-white text-sm"
               />
             </div>
@@ -488,6 +490,9 @@ export function AdminQuestionSummary({ q }: { q: AdminQuestion }) {
       {type === "rating" && (
         <p className="text-sm text-slate-500">
           Scale {q.rating?.min}–{q.rating?.max}
+          {q.rating?.minLabel?.trim() || q.rating?.maxLabel?.trim()
+            ? ` (${[q.rating?.minLabel?.trim(), q.rating?.maxLabel?.trim()].filter(Boolean).join(" → ")})`
+            : ""}
           {q.correctRating != null ? ` · Correct: ${q.correctRating}` : " · Any rating accepted"}
         </p>
       )}

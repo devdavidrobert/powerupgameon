@@ -24,6 +24,7 @@ export interface Submission {
   locationId?: string | null;
   locationName?: string;
   sessionId?: string;
+  prizeGiven?: boolean;
 }
 
 interface ApiResponse<T> {
@@ -85,7 +86,11 @@ export const submissionService = {
     await api.delete(adminCampaignApiPath(`/submissions/${encodeURIComponent(id)}`), true);
   },
 
-  async updatePrize(_sessionId: string, _prize: string): Promise<void> {
-    /* Legacy no-op — prize is assigned by POST /api/spin */
+  async updatePrizeGiven(submissionId: string, prizeGiven: boolean): Promise<void> {
+    await api.patch(
+      adminCampaignApiPath(`/submissions/${encodeURIComponent(submissionId)}`),
+      { prizeGiven },
+      true
+    );
   },
 };

@@ -4,7 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { CampaignSelector } from "@/components/admin/CampaignSelector";
 import { useAuth } from "@/hooks/useAuth";
-import { inventoryService, type InventoryRow } from "@/services/inventoryService";
+import {
+  CAMPAIGN_WIDE_LOCATION_ID,
+  inventoryService,
+  type InventoryRow,
+} from "@/services/inventoryService";
 import { prizeService } from "@/services/prizeService";
 import { locationService, type Location } from "@/services/locationService";
 
@@ -27,7 +31,7 @@ export default function InventoryAdminPage() {
   const [rowSaving, setRowSaving] = useState<string | null>(null);
   const [rowDeleting, setRowDeleting] = useState<string | null>(null);
 
-  const canSave = Boolean(locationId && prizeId && locations.length > 0 && prizes.length > 0);
+  const canSave = Boolean(prizeId && prizes.length > 0);
 
   const refresh = useCallback(async () => {
     const [inv, locs, prizeList] = await Promise.all([
@@ -42,7 +46,12 @@ export default function InventoryAdminPage() {
         .filter((p) => Boolean(p.id))
         .map((p) => ({ id: p.id, name: p.name }))
     );
-    setLocationId((prev) => prev || locs.find((l) => l.id)?.id || "");
+    setLocationId(
+      (prev) =>
+        prev ||
+        locs.find((l) => l.id)?.id ||
+        CAMPAIGN_WIDE_LOCATION_ID
+    );
     setPrizeId((prev) => prev || prizeList.find((p) => p.id)?.id || "");
   }, []);
 
@@ -60,14 +69,18 @@ export default function InventoryAdminPage() {
 
   const handleSave = async () => {
     if (!canSave) {
-      setError("Select a location and prize before saving inventory.");
+      setError("Select a prize before saving inventory.");
       return;
     }
 
     setSaving(true);
     setError("");
     try {
-      await inventoryService.upsert({ locationId, prizeId, totalQuantity });
+      const payload =
+        locationId === CAMPAIGN_WIDE_LOCATION_ID
+          ? { prizeId, totalQuantity }
+          : { locationId, prizeId, totalQuantity };
+      await inventoryService.upsert(payload);
       await refresh();
     } catch (err: unknown) {
       if (err instanceof Error) {
@@ -125,10 +138,11 @@ export default function InventoryAdminPage() {
     setRowDeleting(key);
     setError("");
     try {
-      await inventoryService.remove({
-        locationId: row.locationId,
-        prizeId: row.prizeId,
-      });
+      const removePayload =
+        row.locationId === CAMPAIGN_WIDE_LOCATION_ID
+          ? { prizeId: row.prizeId }
+          : { locationId: row.locationId, prizeId: row.prizeId };
+      await inventoryService.remove(removePayload);
       if (editingKey === key) setEditingKey(null);
       await refresh();
     } catch (err: unknown) {
@@ -170,13 +184,12 @@ export default function InventoryAdminPage() {
         <div className="bg-white border border-slate-200 p-6 space-y-4">
           <h2 className="font-bold text-slate-800">Configure slot</h2>
           <p className="text-sm text-slate-500">
-            Add a new location + prize slot, or select an existing pair below to pre-fill the form.
+            Add inventory for a prize at a venue, or use campaign-wide stock when this campaign has
+            no geo locations.
           </p>
-          {(locations.length === 0 || prizes.length === 0) && (
+          {prizes.length === 0 && (
             <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2">
-              {locations.length === 0
-                ? "Add at least one geo location before configuring inventory."
-                : "Add at least one prize before configuring inventory."}
+              Add at least one prize before configuring inventory.
             </p>
           )}
           {error && (
@@ -187,17 +200,14 @@ export default function InventoryAdminPage() {
               value={locationId}
               onChange={(e) => setLocationId(e.target.value)}
               className="border border-slate-200 px-3 py-2"
-              disabled={locations.length === 0}
+              aria-label="Location scope"
             >
-              {locations.length === 0 ? (
-                <option value="">No locations</option>
-              ) : (
-                locations.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))
-              )}
+              <option value={CAMPAIGN_WIDE_LOCATION_ID}>Campaign-wide (no location)</option>
+              {locations.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
             </select>
             <select
               value={prizeId}

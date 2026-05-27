@@ -47,9 +47,17 @@ export function useChallengeProbe() {
 type ChallengeGateProps = {
   campaignSlug?: string;
   children: ReactNode;
+  /** Skip the gate loading splash (e.g. while continuing to spin after quiz submit). */
+  skipLoadingSplash?: boolean;
+  loadingFallback?: ReactNode;
 };
 
-export default function ChallengeGate({ campaignSlug, children }: ChallengeGateProps) {
+export default function ChallengeGate({
+  campaignSlug,
+  children,
+  skipLoadingSplash = false,
+  loadingFallback = null,
+}: ChallengeGateProps) {
   const [status, setStatus] = useState<ChallengeWindowStatus>("loading");
   const [startTime, setStartTime] = useState<Date | null>(null);
 
@@ -110,7 +118,10 @@ export default function ChallengeGate({ campaignSlug, children }: ChallengeGateP
       <div className={status === "loading" ? "hidden" : undefined} aria-hidden={status === "loading"}>
         {children}
       </div>
-      {status === "loading" && <ChallengeStatusScreen status="loading" campaignSlug={campaignSlug} />}
+      {status === "loading" &&
+        (skipLoadingSplash
+          ? loadingFallback
+          : <ChallengeStatusScreen status="loading" campaignSlug={campaignSlug} />)}
     </ChallengeWindowContext.Provider>
   );
 }

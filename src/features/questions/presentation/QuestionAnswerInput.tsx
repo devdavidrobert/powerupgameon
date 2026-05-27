@@ -12,6 +12,10 @@ import {
   toggleMultiSelectIndex,
   validateInputAnswer,
 } from "../domain/answers";
+import {
+  ratingConfigWithLabels,
+  ratingEndpointLabel,
+} from "../domain/ratingLabels";
 
 interface QuestionAnswerInputProps {
   question: Question;
@@ -112,17 +116,17 @@ export default function QuestionAnswerInput({
   }
 
   if (type === "rating") {
-    const config = question.rating ?? { min: 1, max: 5 };
-    const min = config.min ?? 1;
-    const max = config.max ?? 5;
+    const config = ratingConfigWithLabels(question.rating);
+    const min = config.min;
+    const max = config.max;
     const values = Array.from({ length: Math.max(0, max - min + 1) }, (_, i) => min + i);
     const selected = typeof value === "number" ? value : null;
 
     return (
       <div className="w-full max-w-2xl mx-auto space-y-4">
         <div className="flex justify-between text-xs font-bold text-slate-400 uppercase tracking-widest">
-          <span>{config.minLabel ?? config.min}</span>
-          <span>{config.maxLabel ?? config.max}</span>
+          <span>{ratingEndpointLabel(config.minLabel, min)}</span>
+          <span>{ratingEndpointLabel(config.maxLabel, max)}</span>
         </div>
         <div className="flex flex-wrap justify-center gap-3">
           {values.map((n) => {

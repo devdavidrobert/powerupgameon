@@ -29,6 +29,7 @@ import {
 import ChallengeGate, { useChallengeApiError } from "./ChallengeGate";
 import ChallengeStatusScreen from "./ChallengeStatusScreen";
 import CampaignLoadingSplash from "@/features/campaignAssets/presentation/CampaignLoadingSplash";
+import ChallengeSubmissionProgress from "./ChallengeSubmissionProgress";
 import { createEmptyAnswers } from "@/features/questions/domain/answers";
 import { useQuestions } from "@/hooks/useQuestions";
 import type { QuestionAnswerValue } from "@/types/question";
@@ -110,6 +111,7 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
   useEffect(() => {
     if (hasPendingSpin()) {
       setRedirectingToSpin(true);
+      setCompletionChecked(true);
       router.replace("/spin");
       return;
     }
@@ -162,7 +164,13 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
     persistProgress();
   }, [progressRestored, persistProgress, stage, questions.length, answers.length]);
 
-  if (!completionChecked || loadingQuestions || !progressRestored || redirectingToSpin) {
+  if (redirectingToSpin) {
+    return (
+      <ChallengeSubmissionProgress message="Taking you to the wheel..." />
+    );
+  }
+
+  if (!completionChecked || loadingQuestions || !progressRestored) {
     return <CampaignLoadingSplash variant="challenge" />;
   }
 
@@ -290,15 +298,8 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
         </footer>
       </div>
 
-      {(isSubmitting || redirectingToSpin) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm">
-          <div className="bg-white p-6 rounded-lg shadow-xl flex flex-col items-center gap-4">
-            <div className="h-10 w-10 border-4 border-blue-900 border-t-transparent rounded-full animate-spin" />
-            <p className="font-bold text-slate-700">
-              {redirectingToSpin ? "Taking you to the wheel..." : "Submitting Results..."}
-            </p>
-          </div>
-        </div>
+      {isSubmitting && (
+        <ChallengeSubmissionProgress message="Submitting Results..." />
       )}
 
       {showLostModal && (
