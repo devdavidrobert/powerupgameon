@@ -98,12 +98,14 @@ export default function AdminBrandLogoEditor({
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
                   {index === 0 ? "First" : "Second"}
                 </span>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={logo.url}
-                  alt={logo.alt || "Brand logo preview"}
-                  className="h-14 w-auto max-w-[160px] object-contain bg-white border border-slate-200 p-2"
-                />
+                <span className="inline-flex h-14 w-[160px] items-center justify-center overflow-hidden bg-white border border-slate-200 p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={logo.url}
+                    alt={logo.alt || "Brand logo preview"}
+                    className="size-full object-contain object-center"
+                  />
+                </span>
               </div>
 
               <div>
