@@ -41,6 +41,8 @@ export interface AdminQuestion extends Question {
   correctIndex?: number;
   correctAnswer?: string;
   correctRating?: number;
+  /** When true, any valid choice is accepted and the question does not affect spin score. */
+  acceptAnyAnswer?: boolean;
 }
 
 export type QuestionAnswerValue = number | string;

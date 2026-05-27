@@ -1,19 +1,27 @@
 "use client";
 
 import type { AdminQuestion, InputValueMode, QuestionOption, QuestionType } from "@/types/question";
-import {
-  defaultInputRules,
-  defaultRatingConfig,
-  questionTypeOf,
-} from "@/types/question";
+import { defaultInputRules, defaultRatingConfig, questionTypeOf } from "@/types/question";
 import {
   defaultTrueFalseOptions,
   emptyMultipleChoiceOptions,
   optionLabel,
-  optionsToPayload,
   parseQuestionOptions,
 } from "@/features/questions/domain/questionOptions";
+import {
+  emptyFormState,
+  formStateToPayload,
+  questionToFormState,
+  type QuestionFormState,
+} from "@/features/questions/application/questionFormState";
 import OptionImageUpload from "./OptionImageUpload";
+
+export {
+  emptyFormState,
+  formStateToPayload,
+  questionToFormState,
+  type QuestionFormState,
+};
 
 const QUESTION_TYPES: { value: QuestionType; label: string }[] = [
   { value: "multiple_choice", label: "Multiple choice" },
@@ -28,94 +36,6 @@ const INPUT_MODES: { value: InputValueMode; label: string }[] = [
   { value: "multiline", label: "Multiline" },
   { value: "mixed", label: "Letters + numbers" },
 ];
-
-export type QuestionFormState = {
-  text: string;
-  type: QuestionType;
-  options: QuestionOption[];
-  correctIndex: number;
-  correctAnswer: string;
-  correctRating: number | null;
-  inputRules: AdminQuestion["inputRules"];
-  rating: AdminQuestion["rating"];
-};
-
-export function questionToFormState(q: AdminQuestion): QuestionFormState {
-  const type = questionTypeOf(q);
-  const parsed = parseQuestionOptions(q.options as unknown[]);
-
-  let options: QuestionOption[];
-  if (type === "true_false") {
-    options = parsed.length >= 2 ? parsed : defaultTrueFalseOptions();
-  } else if (type === "multiple_choice") {
-    options = parsed.length ? parsed : emptyMultipleChoiceOptions();
-    while (options.length < 4) {
-      options.push({ label: "" });
-    }
-  } else {
-    options = parsed;
-  }
-
-  return {
-    text: q.text,
-    type,
-    options,
-    correctIndex: q.correctIndex ?? 0,
-    correctAnswer: q.correctAnswer ?? "",
-    correctRating: q.correctRating ?? null,
-    inputRules: q.inputRules ?? defaultInputRules(),
-    rating: q.rating ?? defaultRatingConfig(),
-  };
-}
-
-export function emptyFormState(order: number): QuestionFormState {
-  void order;
-  return {
-    text: "",
-    type: "multiple_choice",
-    options: emptyMultipleChoiceOptions(),
-    correctIndex: 0,
-    correctAnswer: "",
-    correctRating: null,
-    inputRules: defaultInputRules(),
-    rating: defaultRatingConfig(),
-  };
-}
-
-export function formStateToPayload(state: QuestionFormState): Partial<AdminQuestion> {
-  const base = { text: state.text.trim(), type: state.type };
-
-  switch (state.type) {
-    case "true_false": {
-      const labels =
-        state.options.length >= 2 ? state.options.slice(0, 2) : defaultTrueFalseOptions();
-      return {
-        ...base,
-        options: optionsToPayload(labels),
-        correctIndex: state.correctIndex,
-      };
-    }
-    case "rating": {
-      const payload: Partial<AdminQuestion> = { ...base, rating: state.rating };
-      if (state.correctRating != null) {
-        payload.correctRating = state.correctRating;
-      }
-      return payload;
-    }
-    case "input":
-      return {
-        ...base,
-        inputRules: state.inputRules,
-      };
-    case "multiple_choice":
-    default:
-      return {
-        ...base,
-        options: optionsToPayload(state.options ?? []),
-        correctIndex: state.correctIndex,
-      };
-  }
-}
 
 interface AdminQuestionFormProps {
   state: QuestionFormState;
@@ -177,12 +97,27 @@ export default function AdminQuestionForm({ state, onChange, questionId }: Admin
 
       {(state.type === "multiple_choice" || state.type === "true_false") && (
         <div className="space-y-4">
+          <label className="flex items-start gap-3 p-4 border border-slate-200 bg-slate-50/80 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={state.acceptAnyAnswer}
+              onChange={(e) => set({ acceptAnyAnswer: e.target.checked })}
+              className="mt-1 w-4 h-4 text-blue-900"
+            />
+            <span>
+              <span className="block text-sm font-bold text-slate-800">Questionnaire mode</span>
+              <span className="block text-xs text-slate-500 mt-1">
+                Any answer is accepted. This question will not affect the player&apos;s spin score.
+              </span>
+            </span>
+          </label>
+
           {state.type === "multiple_choice" ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {(state.options ?? []).map((opt, i) => (
                 <div
                   key={i}
-                  className={`relative ${state.correctIndex === i ? "ring-2 ring-green-500 ring-offset-2" : ""}`}
+                  className={`relative ${!state.acceptAnyAnswer && state.correctIndex === i ? "ring-2 ring-green-500 ring-offset-2" : ""}`}
                 >
                   <div className="absolute left-0 top-0 bottom-0 w-10 flex items-center justify-center border-r border-slate-200 bg-slate-100 text-slate-500 font-bold text-xs z-10">
                     {String.fromCharCode(65 + i)}
@@ -195,14 +130,16 @@ export default function AdminQuestionForm({ state, onChange, questionId }: Admin
                         placeholder={`Option ${i + 1}`}
                         className="flex-1 py-1 text-sm focus:outline-none focus:border-b focus:border-blue-900"
                       />
-                      <input
-                        type="radio"
-                        name="correct-option"
-                        checked={state.correctIndex === i}
-                        onChange={() => set({ correctIndex: i })}
-                        className="w-4 h-4 text-blue-900 mt-1"
-                        title="Mark as correct"
-                      />
+                      {!state.acceptAnyAnswer ? (
+                        <input
+                          type="radio"
+                          name="correct-option"
+                          checked={state.correctIndex === i}
+                          onChange={() => set({ correctIndex: i })}
+                          className="w-4 h-4 text-blue-900 mt-1"
+                          title="Mark as correct"
+                        />
+                      ) : null}
                     </div>
                     {questionId ? (
                       <OptionImageUpload
@@ -231,7 +168,9 @@ export default function AdminQuestionForm({ state, onChange, questionId }: Admin
                   <div
                     key={i}
                     className={`flex flex-wrap items-start gap-4 p-4 border border-slate-200 bg-white ${
-                      state.correctIndex === i ? "ring-2 ring-green-500 ring-offset-2" : ""
+                      !state.acceptAnyAnswer && state.correctIndex === i
+                        ? "ring-2 ring-green-500 ring-offset-2"
+                        : ""
                     }`}
                   >
                     <div className="flex-1 min-w-[10rem] space-y-2">
@@ -254,15 +193,17 @@ export default function AdminQuestionForm({ state, onChange, questionId }: Admin
                         />
                       ) : null}
                     </div>
-                    <label className="flex items-center gap-2 font-bold text-slate-700 pt-6">
-                      <input
-                        type="radio"
-                        name="true-false-correct"
-                        checked={state.correctIndex === i}
-                        onChange={() => set({ correctIndex: i })}
-                      />
-                      is correct
-                    </label>
+                    {!state.acceptAnyAnswer ? (
+                      <label className="flex items-center gap-2 font-bold text-slate-700 pt-6">
+                        <input
+                          type="radio"
+                          name="true-false-correct"
+                          checked={state.correctIndex === i}
+                          onChange={() => set({ correctIndex: i })}
+                        />
+                        is correct
+                      </label>
+                    ) : null}
                   </div>
                 )
               )}
@@ -452,11 +393,18 @@ export function AdminQuestionSummary({ q }: { q: AdminQuestion }) {
       <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{type.replace("_", " ")}</p>
       {type === "multiple_choice" || type === "true_false" ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2">
+          {q.acceptAnyAnswer ? (
+            <p className="text-sm text-slate-500 italic col-span-full">
+              Questionnaire — any answer accepted
+            </p>
+          ) : null}
           {options.map((opt, i) => (
             <p
               key={`${q.id ?? q.text}-opt-${i}`}
               className={`text-sm flex items-center gap-2 ${
-                i === q.correctIndex ? "text-green-700 font-bold" : "text-slate-500"
+                !q.acceptAnyAnswer && i === q.correctIndex
+                  ? "text-green-700 font-bold"
+                  : "text-slate-500"
               }`}
             >
               {String.fromCharCode(65 + i)}. {optionLabel(opt)}

@@ -283,8 +283,9 @@ export default function SettingsPage() {
               🎯 Spin requirement
             </h2>
             <p className="text-slate-500 text-xs font-medium mt-1">
-              Minimum score on gradable questions (multiple choice, true/false, and any question with
-              a set correct answer). Open input and rating questions do not affect this score.
+              Minimum score on gradable questions (multiple choice and true/false with a marked
+              correct answer). Open input, rating, and questionnaire-style choice questions do not
+              affect this score.
             </p>
           </div>
           <div className="mb-8">
