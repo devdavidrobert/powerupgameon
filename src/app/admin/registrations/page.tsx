@@ -48,7 +48,12 @@ export default function RegistrationsPage() {
   }, [user, loadPage]);
 
   const handleDelete = async (reg: AdminRegistrationRow) => {
-    if (!confirm(`Delete registration for "${reg.fullName}"?\n\nThis will allow them to play again.`)) return;
+    if (
+      !confirm(
+        `Delete registration for "${reg.fullName}"?\n\nThis will delete:\n1. Their submission (if any)\n2. Their session record\n3. Their registration\n4. Release inventory for any prize they won\n\nThey can play again after deletion.`
+      )
+    )
+      return;
 
     setDeletingId(reg.id);
     try {
