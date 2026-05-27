@@ -34,23 +34,42 @@ export default function InventoryAdminPage() {
   const canSave = Boolean(prizeId && prizes.length > 0);
 
   const refresh = useCallback(async () => {
-    const [inv, locs, prizeList] = await Promise.all([
+    const [invResult, locResult, prizeResult] = await Promise.allSettled([
       inventoryService.list(),
       locationService.list(),
       prizeService.getAllAdmin(),
     ]);
-    setRows(inv);
-    setLocations(locs);
-    setPrizes(
-      prizeList.map((p) => ({ id: p.id, name: p.name }))
-    );
-    setLocationId(
-      (prev) =>
-        prev ||
-        locs.find((l) => l.id)?.id ||
-        CAMPAIGN_WIDE_LOCATION_ID
-    );
-    setPrizeId((prev) => prev || prizeList.find((p) => p.id)?.id || "");
+
+    if (invResult.status === "fulfilled") {
+      setRows(invResult.value);
+    } else {
+      console.error(invResult.reason);
+      setError(
+        invResult.reason instanceof Error
+          ? invResult.reason.message
+          : "Failed to load inventory."
+      );
+    }
+
+    if (locResult.status === "fulfilled") {
+      setLocations(locResult.value);
+      setLocationId(
+        (prev) =>
+          prev ||
+          locResult.value.find((l) => l.id)?.id ||
+          CAMPAIGN_WIDE_LOCATION_ID
+      );
+    } else {
+      console.error(locResult.reason);
+    }
+
+    if (prizeResult.status === "fulfilled") {
+      const prizeList = prizeResult.value;
+      setPrizes(prizeList.map((p) => ({ id: p.id, name: p.name })));
+      setPrizeId((prev) => prev || prizeList.find((p) => p.id)?.id || "");
+    } else {
+      console.error(prizeResult.reason);
+    }
   }, []);
 
   useEffect(() => {
