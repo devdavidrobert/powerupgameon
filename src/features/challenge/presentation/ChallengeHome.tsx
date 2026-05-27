@@ -28,6 +28,7 @@ import {
 } from "../domain/challengeProgress";
 import ChallengeGate, { useChallengeApiError } from "./ChallengeGate";
 import ChallengeStatusScreen from "./ChallengeStatusScreen";
+import CampaignLoadingSplash from "@/features/campaignAssets/presentation/CampaignLoadingSplash";
 import { createEmptyAnswers } from "@/features/questions/domain/answers";
 import { useQuestions } from "@/hooks/useQuestions";
 import type { QuestionAnswerValue } from "@/types/question";
@@ -162,14 +163,7 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
   }, [progressRestored, persistProgress, stage, questions.length, answers.length]);
 
   if (!completionChecked || loadingQuestions || !progressRestored || redirectingToSpin) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="text-center">
-          <div className="h-12 w-12 border-4 border-blue-900 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-slate-600 font-bold uppercase tracking-widest">Loading Challenge...</p>
-        </div>
-      </div>
-    );
+    return <CampaignLoadingSplash variant="challenge" />;
   }
 
   if (alreadyCompleted && !showLostModal && !redirectingToSpin) {

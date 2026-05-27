@@ -2,6 +2,7 @@
 
 import CampaignBrandLogos from "@/features/branding/presentation/CampaignBrandLogos";
 import { useCampaignBrandLogos } from "@/features/branding/application/useCampaignBrandLogos";
+import CampaignLoadingSplash from "@/features/campaignAssets/presentation/CampaignLoadingSplash";
 import type { ChallengeWindowStatus } from "../domain/challengeWindow";
 
 type ChallengeStatusScreenProps = {
@@ -17,14 +18,7 @@ export default function ChallengeStatusScreen({
 }: ChallengeStatusScreenProps) {
   const { logos: brandLogos } = useCampaignBrandLogos(campaignSlug);
   if (status === "loading") {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="text-center">
-          <div className="h-12 w-12 border-4 border-blue-900 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-slate-600 font-bold uppercase tracking-widest">Checking Challenge...</p>
-        </div>
-      </div>
-    );
+    return <CampaignLoadingSplash variant="gate" />;
   }
 
   if (status === "campaign_required") {
