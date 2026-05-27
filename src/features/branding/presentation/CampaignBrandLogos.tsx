@@ -1,5 +1,6 @@
 "use client";
 
+import CachedImage from "@/features/campaignAssets/presentation/CachedImage";
 import type { BrandLogo } from "../domain/brandLogo";
 
 type CampaignBrandLogosProps = {
@@ -28,8 +29,7 @@ export default function CampaignBrandLogos({
               aria-hidden="true"
             />
           ) : null}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <CachedImage
             src={logo.url}
             alt={logo.alt?.trim() || `Partner brand ${index + 1}`}
             className={logoClassName}

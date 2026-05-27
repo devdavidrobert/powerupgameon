@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useEffect, useState } from "react";
+import { prefetchAssetUrls } from "@/features/campaignAssets/application/campaignAssetCache";
+import CachedImage from "@/features/campaignAssets/presentation/CachedImage";
 import { useChallengeProbe } from "@/features/challenge/presentation/ChallengeGate";
 import PlayerExitButton from "@/features/playerOutcome/presentation/PlayerExitButton";
 import {
@@ -16,6 +18,7 @@ import type { Prize } from "@/types/prize";
 import { useSpinWheel } from "../application/useSpinWheel";
 import { SPIN_SEGMENT_MISMATCH_MESSAGE } from "../domain/spinErrors";
 import { validatePrizeIds } from "../domain/spinWheelRotation";
+import { collectCampaignAssetUrls } from "@/features/campaignAssets/domain/collectAssetUrls";
 
 const SEGMENT_COLORS = ["#002060", "#F59E0B", "#FFFFFF"];
 
@@ -70,6 +73,7 @@ export default function SpinWheel() {
         setPrizes(sorted);
         setLoading(false);
         reportChallengeReady();
+        void prefetchAssetUrls(collectCampaignAssetUrls({ prizes: sorted }));
       },
       (err) => {
         if (!reportChallengeApiError(err)) {
@@ -168,8 +172,7 @@ export default function SpinWheel() {
                 >
                   <div className="h-[50%] pt-6 md:pt-8 flex justify-end pb-2">
                     {p.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <CachedImage
                         src={p.imageUrl}
                         alt={p.name}
                         className="w-10 h-10 md:w-14 md:h-14 object-contain drop-shadow-sm"
@@ -233,8 +236,7 @@ export default function SpinWheel() {
                 You Landed On
               </p>
               {wonPrizeObj.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                <CachedImage
                   src={wonPrizeObj.imageUrl}
                   alt={wonPrizeObj.name}
                   className="h-24 w-24 object-contain mx-auto mb-2"

@@ -1,5 +1,6 @@
 "use client";
 
+import CachedImage from "@/features/campaignAssets/presentation/CachedImage";
 import type { Question, QuestionAnswerValue } from "@/types/question";
 import { resolveQuestionType } from "@/features/questions/domain/normalizeQuestion";
 import {
@@ -90,8 +91,7 @@ export default function QuestionAnswerInput({
                 {multiSelect && isSelected ? "✓" : letter}
               </div>
               {imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                <CachedImage
                   src={imageUrl}
                   alt={label}
                   className="w-12 h-12 md:w-14 md:h-14 object-contain flex-shrink-0 rounded border border-slate-100 bg-white"
