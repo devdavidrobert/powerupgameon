@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isFirebaseStorageUrl, resolveAssetFetchUrl, toCdnAssetUrl } from "./cdnAssetUrl";
+import {
+  isFirebaseStorageUrl,
+  isProxiedAssetUrl,
+  resolveAssetFetchUrl,
+  toCdnAssetUrl,
+} from "./cdnAssetUrl";
 
 describe("cdnAssetUrl", () => {
   it("proxies Firebase Storage URLs through the Vercel CDN route", () => {
@@ -8,8 +13,16 @@ describe("cdnAssetUrl", () => {
     expect(toCdnAssetUrl(remote)).toBe(`/cdn/asset?src=${encodeURIComponent(remote)}`);
   });
 
-  it("leaves non-storage URLs unchanged", () => {
-    const remote = "https://www.steamenergydrink.com/logo.png";
+  it("proxies Steam and partner brand hosts through the CDN route", () => {
+    const steam = "https://www.steamenergydrink.com/logo.png";
+    expect(toCdnAssetUrl(steam)).toBe(`/cdn/asset?src=${encodeURIComponent(steam)}`);
+
+    const kenafric = "https://kenafricbev.com/assets/logo.png";
+    expect(toCdnAssetUrl(kenafric)).toBe(`/cdn/asset?src=${encodeURIComponent(kenafric)}`);
+  });
+
+  it("leaves other remote URLs unchanged", () => {
+    const remote = "https://cdn.example.com/logo.png";
     expect(toCdnAssetUrl(remote)).toBe(remote);
   });
 
@@ -20,6 +33,12 @@ describe("cdnAssetUrl", () => {
       )
     ).toBe(true);
     expect(isFirebaseStorageUrl("https://example.com/file.png")).toBe(false);
+  });
+
+  it("detects proxied asset hosts", () => {
+    expect(isProxiedAssetUrl("https://www.steamenergydrink.com/logo.png")).toBe(true);
+    expect(isProxiedAssetUrl("https://kenafricbev.com/logo.png")).toBe(true);
+    expect(isProxiedAssetUrl("https://example.com/file.png")).toBe(false);
   });
 
   it("resolves fetch URLs through the CDN proxy", () => {

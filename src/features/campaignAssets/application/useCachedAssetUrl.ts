@@ -5,7 +5,7 @@ import { getLocalAssetUrl, prefetchAssetUrl } from "./campaignAssetCache";
 
 /** Resolves to a local blob URL only — never a remote URL. */
 export function useCachedAssetUrl(remoteUrl: string | null | undefined): string | undefined {
-  const [localUrl, setLocalUrl] = useState<string | undefined>(() => getLocalAssetUrl(remoteUrl));
+  const [localUrl, setLocalUrl] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     const trimmed = remoteUrl?.trim();

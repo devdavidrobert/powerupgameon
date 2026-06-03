@@ -1,6 +1,13 @@
 const FIREBASE_STORAGE_HOST = "firebasestorage.googleapis.com";
 
-/** Same-origin Vercel CDN proxy for uploaded campaign assets. */
+/** Remote image hosts fetched via the same-origin CDN proxy (browser connect-src). */
+const PROXIED_ASSET_HOSTS = new Set([
+  FIREBASE_STORAGE_HOST,
+  "www.steamenergydrink.com",
+  "kenafricbev.com",
+]);
+
+/** Same-origin Vercel CDN proxy for remote campaign images. */
 export function toCdnAssetUrl(remoteUrl: string | null | undefined): string | undefined {
   const trimmed = remoteUrl?.trim();
   if (!trimmed) return undefined;
@@ -9,7 +16,7 @@ export function toCdnAssetUrl(remoteUrl: string | null | undefined): string | un
     return trimmed;
   }
 
-  if (!isFirebaseStorageUrl(trimmed)) {
+  if (!isProxiedAssetUrl(trimmed)) {
     return trimmed;
   }
 
@@ -20,6 +27,15 @@ export function isFirebaseStorageUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
     return parsed.protocol === "https:" && parsed.hostname === FIREBASE_STORAGE_HOST;
+  } catch {
+    return false;
+  }
+}
+
+export function isProxiedAssetUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && PROXIED_ASSET_HOSTS.has(parsed.hostname);
   } catch {
     return false;
   }

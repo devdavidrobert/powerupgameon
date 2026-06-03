@@ -11,7 +11,8 @@ import {
 const ROTATION_INTERVAL_MS = 2_800;
 
 export function useRotatingLoadingMessage(variant: LoadingSplashVariant) {
-  const [index, setIndex] = useState(() => initialLoadingMessageIndex(variant));
+  // Start at 0 so SSR and the first client render match (Math.random() caused hydration #418).
+  const [index, setIndex] = useState(0);
 
   useEffect(() => {
     setIndex(initialLoadingMessageIndex(variant));

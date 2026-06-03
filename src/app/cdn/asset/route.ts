@@ -1,4 +1,4 @@
-import { isFirebaseStorageUrl } from "@/features/campaignAssets/domain/cdnAssetUrl";
+import { isProxiedAssetUrl } from "@/features/campaignAssets/domain/cdnAssetUrl";
 
 export const runtime = "edge";
 
@@ -6,7 +6,7 @@ const CACHE_CONTROL = "public, s-maxage=31536000, stale-while-revalidate=86400, 
 
 export async function GET(request: Request): Promise<Response> {
   const src = new URL(request.url).searchParams.get("src")?.trim();
-  if (!src || !isFirebaseStorageUrl(src)) {
+  if (!src || !isProxiedAssetUrl(src)) {
     return new Response("Invalid asset source.", { status: 400 });
   }
 
