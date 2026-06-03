@@ -28,6 +28,13 @@ import {
   ipRateLimitSecsFromMinutes,
   validateIpRateLimitMinutes,
 } from "@/features/settings/domain/ipRateLimit";
+import {
+  formatUtcOffsetLabel,
+  staggerActiveHoursForSave,
+  staggerActiveHoursFromApi,
+  type StaggerActiveHoursSettings,
+  validateStaggerActiveHours,
+} from "@/features/settings/domain/staggerActiveHours";
 
 function toDatetimeLocalValue(value: number | string | null | undefined): string {
   if (value === null || value === undefined || value === "") return "";
@@ -52,6 +59,9 @@ export default function SettingsPage() {
   const [geoEnforcement, setGeoEnforcement] = useState<GeoEnforcement>("reject");
   const [staggerMode, setStaggerMode] = useState<StaggerMode>("linear");
   const [staggerRows, setStaggerRows] = useState<Array<{ releaseAt: string; releasePercent: string }>>([]);
+  const [staggerActiveHours, setStaggerActiveHours] = useState<StaggerActiveHoursSettings>(() =>
+    staggerActiveHoursFromApi({})
+  );
   const [spinPassPercent, setSpinPassPercent] = useState("100");
   const [brandLogos, setBrandLogos] = useState<BrandLogo[]>([]);
   const [playerOutcomeCopy, setPlayerOutcomeCopy] = useState<PlayerOutcomeCopy>({});
@@ -81,6 +91,7 @@ export default function SettingsPage() {
           releasePercent: String(Math.round(step.releasePercent * 100)),
         }))
       );
+      setStaggerActiveHours(staggerActiveHoursFromApi(data));
     } catch (e) {
       console.error("Error fetching settings:", e);
     } finally {
@@ -116,6 +127,12 @@ export default function SettingsPage() {
     const ipRateLimitError = validateIpRateLimitMinutes(ipMinutes);
     if (ipRateLimitError) {
       alert(ipRateLimitError);
+      return;
+    }
+
+    const activeHoursError = validateStaggerActiveHours(staggerActiveHours);
+    if (activeHoursError) {
+      alert(activeHoursError);
       return;
     }
 
@@ -159,6 +176,7 @@ export default function SettingsPage() {
         playerOutcomeCopy: playerOutcomeCopyForSave(playerOutcomeCopy),
         registrationFormHeader: registrationFormHeaderForSave(registrationFormHeader),
         ipRateLimitWindowSecs: ipRateLimitSecsFromMinutes(ipMinutes),
+        ...staggerActiveHoursForSave(staggerActiveHours),
       });
       await fetchSettings();
       alert("Settings updated successfully!");
@@ -453,6 +471,72 @@ export default function SettingsPage() {
               <p className="text-[10px] text-slate-400 mt-2 font-medium">
                 Linear releases steadily across the challenge window. Immediate releases all inventory now.
               </p>
+            </div>
+
+            <div className="border border-slate-200 bg-slate-50/80 p-4 space-y-4">
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={staggerActiveHours.enabled}
+                  onChange={(e) =>
+                    setStaggerActiveHours((prev) => ({ ...prev, enabled: e.target.checked }))
+                  }
+                  className="mt-1 w-4 h-4 text-blue-900"
+                />
+                <span>
+                  <span className="block text-sm font-bold text-slate-800">
+                    Daytime active hours only
+                  </span>
+                  <span className="block text-xs text-slate-500 mt-1">
+                    Prize release (linear, stepped, or immediate) only counts time inside this
+                    daily window. Outside these hours, linear/stepped progress pauses and immediate
+                    inventory is unavailable.
+                  </span>
+                </span>
+              </label>
+
+              {staggerActiveHours.enabled ? (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">
+                      Opens daily at
+                    </label>
+                    <input
+                      type="time"
+                      value={staggerActiveHours.start}
+                      onChange={(e) =>
+                        setStaggerActiveHours((prev) => ({ ...prev, start: e.target.value }))
+                      }
+                      className="w-full bg-white border border-slate-200 p-3 text-slate-900 font-bold focus:outline-none focus:border-blue-900 rounded-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">
+                      Closes daily at
+                    </label>
+                    <input
+                      type="time"
+                      value={staggerActiveHours.end}
+                      onChange={(e) =>
+                        setStaggerActiveHours((prev) => ({ ...prev, end: e.target.value }))
+                      }
+                      className="w-full bg-white border border-slate-200 p-3 text-slate-900 font-bold focus:outline-none focus:border-blue-900 rounded-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">
+                      Timezone
+                    </label>
+                    <p className="w-full bg-white border border-slate-200 p-3 text-slate-700 font-bold rounded-sm">
+                      {formatUtcOffsetLabel(staggerActiveHours.utcOffsetMinutes)}
+                    </p>
+                    <p className="text-[10px] text-slate-400 mt-2 font-medium">
+                      Uses your browser timezone when saving. Adjust your system clock if this
+                      campaign runs in a different region.
+                    </p>
+                  </div>
+                </div>
+              ) : null}
             </div>
 
             {staggerMode === "stepped" && (

@@ -14,6 +14,10 @@ import { prizeService } from "@/services/prizeService";
 import { inventoryService, type InventoryRow } from "@/services/inventoryService";
 import { locationService, type Location } from "@/services/locationService";
 import { raffleService, type RaffleWinner } from "@/services/raffleService";
+import {
+  buildPrizeInventoryCards,
+  type PrizeInventoryCard,
+} from "@/features/inventory/domain/prizeInventoryCards";
 import type { Prize } from "@/types/prize";
 
 type PrizeDisplay =
@@ -55,39 +59,6 @@ function submissionHasFulfillablePrize(
   return display.kind === "real" || display.kind === "consolation";
 }
 
-type PrizeInventorySummary = {
-  prizeId: string;
-  prizeName: string;
-  totalQuantity: number;
-  awardedCount: number;
-  releasableNow: number;
-  remaining: number;
-  slotCount: number;
-};
-
-function aggregateInventoryByPrizeId(rows: InventoryRow[]): Record<string, PrizeInventorySummary> {
-  const out: Record<string, PrizeInventorySummary> = {};
-  for (const row of rows) {
-    const cur = out[row.prizeId] ?? {
-      prizeId: row.prizeId,
-      prizeName: row.prizeName,
-      totalQuantity: 0,
-      awardedCount: 0,
-      releasableNow: 0,
-      remaining: 0,
-      slotCount: 0,
-    };
-    cur.totalQuantity += row.totalQuantity;
-    cur.awardedCount += row.awardedCount;
-    cur.releasableNow += row.releasableNow;
-    cur.remaining += row.remaining;
-    cur.slotCount += 1;
-    cur.prizeName = row.prizeName;
-    out[row.prizeId] = cur;
-  }
-  return out;
-}
-
 function countRealWinsByPrizeId(
   submissions: Submission[],
   prizesById: Map<string, Prize>,
@@ -102,67 +73,6 @@ function countRealWinsByPrizeId(
     counts[prizeId] = (counts[prizeId] ?? 0) + 1;
   }
   return counts;
-}
-
-type PrizeInventoryCard = {
-  prizeId: string;
-  prizeName: string;
-  awarded: number;
-  cap: number;
-  remaining: number;
-  configured: boolean;
-  usesStagger: boolean;
-  totalQuantity: number;
-  isMaxed: boolean;
-};
-
-function buildPrizeInventoryCards(
-  realPrizes: Prize[],
-  inventoryRows: InventoryRow[],
-  submissions: Submission[],
-  allPrizes: Prize[],
-  locationId?: string
-): PrizeInventoryCard[] {
-  const scopedInventory = locationId
-    ? inventoryRows.filter((r) => r.locationId === locationId)
-    : inventoryRows;
-  const scopedSubmissions = locationId
-    ? submissions.filter((s) => s.locationId === locationId)
-    : submissions;
-
-  const inventoryByPrizeId = aggregateInventoryByPrizeId(scopedInventory);
-  const prizesById = new Map(allPrizes.filter((p) => p.id).map((p) => [p.id, p]));
-  const prizesByName = new Map(allPrizes.map((p) => [p.name, p]));
-  const winsByPrizeId = countRealWinsByPrizeId(
-    scopedSubmissions,
-    prizesById,
-    prizesByName
-  );
-
-  return realPrizes.map((prize) => {
-    const inv = inventoryByPrizeId[prize.id];
-    const winsFromSubmissions = winsByPrizeId[prize.id] ?? 0;
-    const awarded = Math.max(inv?.awardedCount ?? 0, winsFromSubmissions);
-    const configured = (inv?.slotCount ?? 0) > 0;
-    const releasable = inv?.releasableNow ?? 0;
-    const totalQuantity = inv?.totalQuantity ?? 0;
-    const cap = configured ? (releasable > 0 ? releasable : totalQuantity) : 0;
-    const remaining = configured ? Math.max(0, cap - awarded) : 0;
-    const usesStagger = configured && releasable > 0 && releasable < totalQuantity;
-    const isMaxed = configured && cap > 0 && remaining <= 0;
-
-    return {
-      prizeId: prize.id,
-      prizeName: prize.name,
-      awarded,
-      cap,
-      remaining,
-      configured,
-      usesStagger,
-      totalQuantity,
-      isMaxed,
-    };
-  });
 }
 
 function isRealPrizeCatalogEntry(p: Prize): boolean {
@@ -375,11 +285,20 @@ export default function SubmissionsPage() {
   const prizeInventoryCards = useMemo(() => {
     const locationId =
       filterLocationId === "all" ? undefined : filterLocationId;
+    const scopedSubmissions = locationId
+      ? submissions.filter((s) => s.locationId === locationId)
+      : submissions;
+    const prizesById = new Map(allPrizes.filter((p) => p.id).map((p) => [p.id, p]));
+    const prizesByName = new Map(allPrizes.map((p) => [p.name, p]));
+    const winsByPrizeId = countRealWinsByPrizeId(
+      scopedSubmissions,
+      prizesById,
+      prizesByName
+    );
     return buildPrizeInventoryCards(
       realPrizesForKpi,
       inventoryRows,
-      submissions,
-      allPrizes,
+      winsByPrizeId,
       locationId
     );
   }, [

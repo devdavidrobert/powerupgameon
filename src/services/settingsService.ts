@@ -24,6 +24,10 @@ export interface GameSettings {
   spinPassPercent?: number;
   staggerMode?: StaggerMode;
   staggerSchedule?: StaggerStep[] | null;
+  staggerActiveHoursEnabled?: boolean;
+  staggerActiveHoursStart?: string | null;
+  staggerActiveHoursEnd?: string | null;
+  staggerActiveHoursUtcOffsetMinutes?: number | null;
   geoEnforcement?: GeoEnforcement;
   brandLogos?: BrandLogo[] | null;
   playerOutcomeCopy?: PlayerOutcomeCopy | null;
@@ -75,6 +79,10 @@ export const settingsService = {
     spinPassPercent?: number;
     staggerMode?: StaggerMode;
     staggerSchedule?: StaggerStep[] | null;
+    staggerActiveHoursEnabled?: boolean;
+    staggerActiveHoursStart?: string;
+    staggerActiveHoursEnd?: string;
+    staggerActiveHoursUtcOffsetMinutes?: number;
     geoEnforcement?: GeoEnforcement;
     brandLogos?: BrandLogo[] | null;
     playerOutcomeCopy?: PlayerOutcomeCopy | null;
