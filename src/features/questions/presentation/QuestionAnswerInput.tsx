@@ -10,6 +10,8 @@ import {
 import {
   questionAllowsMultipleSelections,
   toggleMultiSelectIndex,
+  toggleRatingValue,
+  toggleSingleSelectIndex,
   validateInputAnswer,
 } from "../domain/answers";
 import {
@@ -20,7 +22,7 @@ import {
 interface QuestionAnswerInputProps {
   question: Question;
   value: QuestionAnswerValue | null;
-  onChange: (value: QuestionAnswerValue) => void;
+  onChange: (value: QuestionAnswerValue | null) => void;
   inputError: string | null;
   onInputError: (message: string | null) => void;
 }
@@ -67,7 +69,7 @@ export default function QuestionAnswerInput({
                   onChange(toggleMultiSelectIndex(value, index));
                   return;
                 }
-                onChange(index);
+                onChange(toggleSingleSelectIndex(value, index));
               }}
               className={`
                 group relative w-full p-4 text-left transition-all duration-200 border-l-4 rounded-r-lg
@@ -135,7 +137,7 @@ export default function QuestionAnswerInput({
               <button
                 key={n}
                 type="button"
-                onClick={() => onChange(n)}
+                onClick={() => onChange(toggleRatingValue(value, n))}
                 className={`
                   w-12 h-12 md:w-14 md:h-14 rounded-full font-black text-lg transition-all
                   ${

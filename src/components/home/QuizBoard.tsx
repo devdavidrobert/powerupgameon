@@ -64,7 +64,7 @@ export default function QuizBoard({
   const canProceed = canProceedFromQuestion(currentQuestion, currentAnswer);
   const isOptional = questionIsOptional(currentQuestion);
 
-  const updateAnswer = (value: QuestionAnswerValue) => {
+  const updateAnswer = (value: QuestionAnswerValue | null) => {
     const next = [...answers];
     next[currentIndex] = value;
     setAnswers(next);

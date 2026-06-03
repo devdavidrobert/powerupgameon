@@ -5,6 +5,8 @@ import {
   isQuestionAnswered,
   questionAllowsMultipleSelections,
   toggleMultiSelectIndex,
+  toggleRatingValue,
+  toggleSingleSelectIndex,
 } from "./answers";
 import type { Question } from "@/types/question";
 
@@ -62,5 +64,18 @@ describe("answers", () => {
   it("toggles multi-select indices", () => {
     expect(toggleMultiSelectIndex([0], 2)).toEqual([0, 2]);
     expect(toggleMultiSelectIndex([0, 2], 0)).toEqual([2]);
+    expect(toggleMultiSelectIndex([0], 0)).toBeNull();
+  });
+
+  it("toggles single-select choice on and off", () => {
+    expect(toggleSingleSelectIndex(null, 1)).toBe(1);
+    expect(toggleSingleSelectIndex(1, 1)).toBeNull();
+    expect(toggleSingleSelectIndex(1, 2)).toBe(2);
+  });
+
+  it("toggles rating selection on and off", () => {
+    expect(toggleRatingValue(null, 4)).toBe(4);
+    expect(toggleRatingValue(4, 4)).toBeNull();
+    expect(toggleRatingValue(4, 5)).toBe(5);
   });
 });

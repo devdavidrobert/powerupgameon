@@ -50,7 +50,7 @@ export function isQuestionAnswered(
 export function toggleMultiSelectIndex(
   current: QuestionAnswerValue | null,
   index: number
-): number[] {
+): number[] | null {
   const selected = Array.isArray(current) ? [...current] : [];
   const pos = selected.indexOf(index);
   if (pos >= 0) {
@@ -59,7 +59,27 @@ export function toggleMultiSelectIndex(
     selected.push(index);
   }
   selected.sort((a, b) => a - b);
-  return selected;
+  return selected.length > 0 ? selected : null;
+}
+
+export function toggleSingleSelectIndex(
+  current: QuestionAnswerValue | null,
+  index: number
+): QuestionAnswerValue | null {
+  if (typeof current === "number" && current === index) {
+    return null;
+  }
+  return index;
+}
+
+export function toggleRatingValue(
+  current: QuestionAnswerValue | null,
+  rating: number
+): QuestionAnswerValue | null {
+  if (typeof current === "number" && current === rating) {
+    return null;
+  }
+  return rating;
 }
 
 export function validateInputAnswer(text: string, rules?: InputRules): string | null {
