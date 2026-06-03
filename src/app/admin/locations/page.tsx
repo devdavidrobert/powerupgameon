@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CampaignSelector } from "@/components/admin/CampaignSelector";
 import { LocationGeofenceMapLoader } from "@/features/locations/presentation/LocationGeofenceMapLoader";
 import { useAuth } from "@/hooks/useAuth";
+import { inventoryService, type InventoryRow } from "@/services/inventoryService";
 import { locationService, type Location } from "@/services/locationService";
 
 export default function LocationsAdminPage() {
@@ -15,9 +16,24 @@ export default function LocationsAdminPage() {
   const [centerLat, setCenterLat] = useState(-1.286389);
   const [centerLng, setCenterLng] = useState(36.817223);
   const [radiusMeters, setRadiusMeters] = useState(500);
+  const [enabled, setEnabled] = useState(true);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [inventoryRows, setInventoryRows] = useState<InventoryRow[]>([]);
+  const [error, setError] = useState("");
 
   const refresh = useCallback(async () => {
-    setLocations(await locationService.list());
+    const [locs, invRows] = await Promise.allSettled([
+      locationService.list(),
+      inventoryService.list(),
+    ]);
+    if (locs.status === "fulfilled") {
+      setLocations(locs.value);
+    }
+    if (invRows.status === "fulfilled") {
+      setInventoryRows(invRows.value);
+    } else {
+      console.error(invRows.reason);
+    }
   }, []);
 
   useEffect(() => {
@@ -31,18 +47,93 @@ export default function LocationsAdminPage() {
     setCenterLng(Number(lng.toFixed(6)));
   }, []);
 
-  const handleCreate = async () => {
+  const handleSave = async () => {
     if (!name.trim()) return;
-    await locationService.create({
-      name: name.trim(),
-      centerLat,
-      centerLng,
-      radiusMeters,
-      enabled: true,
-    });
+    setError("");
+    try {
+      if (editingId) {
+        await locationService.update(editingId, {
+          name: name.trim(),
+          centerLat,
+          centerLng,
+          radiusMeters,
+          enabled,
+        });
+      } else {
+        await locationService.create({
+          name: name.trim(),
+          centerLat,
+          centerLng,
+          radiusMeters,
+          enabled,
+        });
+      }
+      setName("");
+      setFocusLocationId(null);
+      setEditingId(null);
+      setEnabled(true);
+      await refresh();
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Failed to save location.");
+      }
+    }
+  };
+
+  const startEdit = (loc: Location) => {
+    setEditingId(loc.id);
+    setFocusLocationId(loc.id);
+    setName(loc.name);
+    setCenterLat(loc.centerLat);
+    setCenterLng(loc.centerLng);
+    setRadiusMeters(loc.radiusMeters);
+    setEnabled(loc.enabled ?? true);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
     setName("");
     setFocusLocationId(null);
-    await refresh();
+    setEnabled(true);
+    setCenterLat(-1.286389);
+    setCenterLng(36.817223);
+    setRadiusMeters(500);
+  };
+
+  const deleteLoc = async (loc: Location) => {
+    const affected = inventoryRows.filter((r) => r.locationId === loc.id).length;
+    const willPromote = locations.length <= 1;
+    const impact =
+      affected > 0
+        ? `This will unassign ${affected} prize(s) that were linked to this location, making them unavailable for players to win at a specific zone.`
+        : "This location has no prize inventory assigned to it.";
+    const promoteNote = willPromote
+      ? "\n\nSince this is the last location in the campaign, the unassigned prizes will automatically become available to all players across all locations (global / campaign-wide availability)."
+      : "";
+    if (
+      !confirm(
+        `Delete location "${loc.name}"?\n\n${impact}${promoteNote}\n\nThis action cannot be undone.`
+      )
+    ) {
+      return;
+    }
+    setError("");
+    try {
+      const result = await locationService.delete(loc.id);
+      const msg =
+        `Location deleted. ${result.unassignedPrizes} prize(s) unassigned.` +
+        (result.promotedToGlobal ? " They are now available campaign-wide." : "");
+      alert(msg);
+      await refresh();
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Failed to delete location.");
+      }
+    }
   };
 
   if (loading) {
@@ -71,7 +162,11 @@ export default function LocationsAdminPage() {
         </Link>
 
         <div className="bg-white border border-slate-200 p-6 space-y-6">
-          <h2 className="font-bold">Add geofence zone</h2>
+          <h2 className="font-bold">{editingId ? "Edit geofence zone" : "Add geofence zone"}</h2>
+
+          {error && (
+            <p className="text-sm text-red-600 bg-red-50 border border-red-200 px-3 py-2">{error}</p>
+          )}
 
           <LocationGeofenceMapLoader
             centerLat={centerLat}
@@ -128,14 +223,35 @@ export default function LocationsAdminPage() {
             </label>
           </div>
 
-          <button
-            type="button"
-            onClick={handleCreate}
-            disabled={!name.trim()}
-            className="bg-blue-900 text-white font-bold py-2 px-4 uppercase text-xs tracking-wider disabled:opacity-50"
-          >
-            Add location
-          </button>
+          <label className="inline-flex items-center gap-2 text-sm pt-1">
+            <input
+              type="checkbox"
+              checked={enabled}
+              onChange={(e) => setEnabled(e.target.checked)}
+              className="w-4 h-4 accent-blue-900"
+            />
+            <span>Enabled — players can register and win prizes in this zone</span>
+          </label>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={!name.trim()}
+              className="bg-blue-900 text-white font-bold py-2 px-4 uppercase text-xs tracking-wider disabled:opacity-50"
+            >
+              {editingId ? "Update location" : "Add location"}
+            </button>
+            {editingId && (
+              <button
+                type="button"
+                onClick={cancelEdit}
+                className="text-sm font-bold uppercase tracking-wider text-slate-500 hover:text-slate-700"
+              >
+                Cancel edit
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="bg-white border border-slate-200">
@@ -146,22 +262,64 @@ export default function LocationsAdminPage() {
             {locations.length === 0 ? (
               <li className="p-4 text-sm text-slate-500">No locations yet.</li>
             ) : (
-              locations.map((location) => (
-                <li key={location.id}>
-                  <button
-                    type="button"
-                    onClick={() => setFocusLocationId(location.id)}
-                    className={`w-full p-4 text-left text-sm transition hover:bg-slate-50 ${
-                      focusLocationId === location.id ? "bg-amber-50" : ""
-                    }`}
-                  >
-                    <div className="font-bold">{location.name}</div>
-                    <div className="text-slate-500">
-                      ({location.centerLat}, {location.centerLng}) · {location.radiusMeters}m radius
+              locations.map((location) => {
+                const affectedCount = inventoryRows.filter((r) => r.locationId === location.id).length;
+                const isFocused = focusLocationId === location.id;
+                return (
+                  <li key={location.id}>
+                    <div
+                      className={`flex items-start justify-between gap-3 p-4 transition hover:bg-slate-50 ${
+                        isFocused ? "bg-amber-50" : ""
+                      }`}
+                    >
+                      <div
+                        onClick={() => setFocusLocationId(location.id)}
+                        className="flex-1 cursor-pointer text-left text-sm"
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") setFocusLocationId(location.id);
+                        }}
+                      >
+                        <div className="font-bold flex items-center gap-2">
+                          {location.name}
+                          {!location.enabled && (
+                            <span className="text-[10px] uppercase tracking-wider bg-red-100 text-red-700 px-1.5 py-0.5 rounded">
+                              disabled
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-slate-500 text-xs">
+                          ({location.centerLat}, {location.centerLng}) · {location.radiusMeters}m radius
+                          {affectedCount > 0 && ` · ${affectedCount} prize slot(s)`}
+                        </div>
+                      </div>
+                      <div className="flex gap-3 text-xs font-bold uppercase tracking-wider shrink-0 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            startEdit(location);
+                          }}
+                          className="text-blue-900 hover:text-blue-700"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void deleteLoc(location);
+                          }}
+                          className="text-red-600 hover:text-red-800"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
-                  </button>
-                </li>
-              ))
+                  </li>
+                );
+              })
             )}
           </ul>
         </div>

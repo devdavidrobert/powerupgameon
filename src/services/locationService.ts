@@ -39,7 +39,15 @@ export const locationService = {
     return res.data;
   },
 
-  async delete(id: string): Promise<void> {
-    await api.delete(adminCampaignApiPath(`/locations/${id}`), true);
+  async delete(id: string): Promise<{ unassignedPrizes: number; promotedToGlobal: boolean }> {
+    const res = await api.delete<ApiResponse<{ unassignedPrizes: number; promotedToGlobal?: boolean }>>(
+      adminCampaignApiPath(`/locations/${id}`),
+      true
+    );
+    const payload = res.data ?? {};
+    return {
+      unassignedPrizes: Number(payload.unassignedPrizes ?? 0),
+      promotedToGlobal: Boolean(payload.promotedToGlobal),
+    };
   },
 };
