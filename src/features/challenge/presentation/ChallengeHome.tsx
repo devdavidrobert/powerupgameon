@@ -7,6 +7,7 @@ import QuizBoard from "@/components/home/QuizBoard";
 import StepperHeader from "@/components/home/StepperHeader";
 import { KenafricLogo } from "@/components/KenafricLogo";
 import { normalizeBrandLogos, resolveDisplayBrandLogos, type BrandLogo } from "@/features/branding/domain/brandLogo";
+import { warmPlayerGeolocation } from "@/features/locations/application/requestPlayerGeolocation";
 import { campaignRequiresGeolocation } from "@/features/locations/domain/geofenceRequirement";
 import PlayerExitButton from "@/features/playerOutcome/presentation/PlayerExitButton";
 import TrackedPopup from "@/features/popupAnalytics/presentation/TrackedPopup";
@@ -141,6 +142,12 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
       setRequiresGeolocation(campaignRequiresGeolocation(s.hasGeofenceLocations));
     });
   }, [campaignSlug]);
+
+  useEffect(() => {
+    if (requiresGeolocation && stage === "name") {
+      warmPlayerGeolocation();
+    }
+  }, [requiresGeolocation, stage]);
 
   useEffect(() => {
     if (!progressRestored || questions.length === 0 || answersHydratedRef.current) return;

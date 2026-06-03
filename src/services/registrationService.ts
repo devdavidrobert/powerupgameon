@@ -8,7 +8,12 @@ import {
 } from "@/features/registration/domain/registrationErrors";
 import { campaignRequiresGeolocation } from "@/features/locations/domain/geofenceRequirement";
 import { api, ApiError } from "@/lib/apiClient";
-import { campaignApiPath, requestGeolocation } from "@/lib/campaign";
+import { requestPlayerGeolocation } from "@/features/locations/application/requestPlayerGeolocation";
+import {
+  geolocationFailureMessage,
+  isGeolocationFailure,
+} from "@/features/locations/domain/geolocationErrors";
+import { campaignApiPath } from "@/lib/campaign";
 import { getDeviceFingerprint } from "@/lib/deviceFingerprint";
 import { getSessionId } from "@/lib/session";
 import { generateUUID } from "@/lib/utils";
@@ -52,7 +57,7 @@ export function useRegistration(requiresGeolocation: boolean) {
       };
 
       if (campaignRequiresGeolocation(requiresGeolocation)) {
-        const { lat, lng } = await requestGeolocation();
+        const { lat, lng } = await requestPlayerGeolocation();
         payload.lat = lat;
         payload.lng = lng;
       }
@@ -70,12 +75,8 @@ export function useRegistration(requiresGeolocation: boolean) {
         } else {
           alert("Registration failed. Please check your internet connection.");
         }
-      } else if (
-        requiresGeolocation &&
-        (err instanceof GeolocationPositionError ||
-          (err as Error).message?.includes("Geolocation"))
-      ) {
-        alert("Location access is required to participate in this campaign. Please enable GPS and try again.");
+      } else if (requiresGeolocation && isGeolocationFailure(err)) {
+        alert(geolocationFailureMessage(err));
       } else {
         alert("Registration failed. Please try again.");
       }

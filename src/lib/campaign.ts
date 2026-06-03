@@ -69,20 +69,5 @@ export function adminCampaignApiPath(segment: string): string {
   return `/campaigns/${slug}${normalized}`;
 }
 
-export function requestGeolocation(): Promise<{ lat: number; lng: number }> {
-  return new Promise((resolve, reject) => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      reject(new Error("Geolocation is not supported on this device."));
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) =>
-        resolve({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-        }),
-      (err) => reject(err),
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 }
-    );
-  });
-}
+/** @deprecated Use `requestPlayerGeolocation` from `@/features/locations/application/requestPlayerGeolocation`. */
+export { requestPlayerGeolocation as requestGeolocation } from "@/features/locations/application/requestPlayerGeolocation";

@@ -73,8 +73,8 @@ export default function IdentityForm({
 
               {locationRequired ? (
                 <p className="text-[11px] text-slate-500 font-medium leading-relaxed bg-blue-50 border border-blue-100 rounded-lg px-4 py-3">
-                  This campaign uses location zones. When you start, your browser will ask for
-                  permission to use your device location.
+                  This campaign uses location zones. Allow location when prompted. On a laptop, Wi‑Fi
+                  helps the browser find you even if GPS is on.
                 </p>
               ) : null}
 
