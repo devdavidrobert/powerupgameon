@@ -1,8 +1,24 @@
 import type { InputRules, Question, QuestionAnswerValue } from "@/types/question";
+import { questionIsOptional } from "@/types/question";
 import { resolveQuestionType } from "./normalizeQuestion";
 
 export function questionAllowsMultipleSelections(question: Question): boolean {
   return resolveQuestionType(question) === "multiple_choice" && question.allowMultipleSelections === true;
+}
+
+export function canProceedFromQuestion(
+  question: Question,
+  answer: QuestionAnswerValue | null
+): boolean {
+  if (questionIsOptional(question)) return true;
+  return isQuestionAnswered(question, answer);
+}
+
+export function allRequiredQuestionsAnswered(
+  questions: Question[],
+  answers: Array<QuestionAnswerValue | null>
+): boolean {
+  return questions.every((question, index) => canProceedFromQuestion(question, answers[index] ?? null));
 }
 
 export function createEmptyAnswers(count: number): Array<QuestionAnswerValue | null> {

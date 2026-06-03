@@ -36,6 +36,8 @@ export interface Question {
   order: number;
   /** Multiple choice only — players may select more than one option. */
   allowMultipleSelections?: boolean;
+  /** When true, players may skip this question without answering. */
+  optional?: boolean;
 }
 
 /** Full question document (admin / Firestore). */
@@ -49,6 +51,10 @@ export interface AdminQuestion extends Question {
 }
 
 export type QuestionAnswerValue = number | number[] | string;
+
+export function questionIsOptional(question: Question): boolean {
+  return question.optional === true;
+}
 
 export function questionTypeOf(q: Question): QuestionType {
   return q.type ?? "multiple_choice";

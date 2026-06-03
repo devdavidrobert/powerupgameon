@@ -9,6 +9,7 @@ import { KenafricLogo } from "@/components/KenafricLogo";
 import { normalizeBrandLogos, resolveDisplayBrandLogos, type BrandLogo } from "@/features/branding/domain/brandLogo";
 import { campaignRequiresGeolocation } from "@/features/locations/domain/geofenceRequirement";
 import PlayerExitButton from "@/features/playerOutcome/presentation/PlayerExitButton";
+import TrackedPopup from "@/features/popupAnalytics/presentation/TrackedPopup";
 import {
   normalizePlayerOutcomeCopy,
   resolveExitButtonLabel,
@@ -30,7 +31,7 @@ import ChallengeGate, { useChallengeApiError } from "./ChallengeGate";
 import ChallengeStatusScreen from "./ChallengeStatusScreen";
 import CampaignLoadingSplash from "@/features/campaignAssets/presentation/CampaignLoadingSplash";
 import ChallengeSubmissionProgress from "./ChallengeSubmissionProgress";
-import { createEmptyAnswers } from "@/features/questions/domain/answers";
+import { createEmptyAnswers, allRequiredQuestionsAnswered } from "@/features/questions/domain/answers";
 import { useQuestions } from "@/hooks/useQuestions";
 import type { QuestionAnswerValue } from "@/types/question";
 import { useRegistration } from "@/services/registrationService";
@@ -189,8 +190,8 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
   const goToSpin = async () => {
     if (isSubmitting) return;
 
-    if (answers.some((a) => a === null)) {
-      alert("Please answer every question before finishing.");
+    if (!allRequiredQuestionsAnswered(questions, answers)) {
+      alert("Please answer every required question before finishing.");
       return;
     }
 
@@ -204,7 +205,7 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
     let navigatingToSpin = false;
     try {
       const sub = await submissionService.create({
-        answers: answers as Array<number | string | number[]>,
+        answers: answers.map((answer) => answer ?? null),
       });
 
       const requiredPercent = sub.spinPassPercent ?? spinPassPercent;
@@ -303,33 +304,38 @@ function ChallengePlay({ campaignSlug }: ChallengeHomeProps) {
       )}
 
       {showLostModal && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/90 backdrop-blur-md animate-in fade-in duration-300">
-          <div className="w-full max-w-sm mx-4 bg-white rounded-3xl p-8 text-center shadow-2xl scale-100 animate-in zoom-in-95">
-            <div className="w-20 h-20 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-6 text-4xl shadow-inner">
-              👋
-            </div>
-            <h2 className="text-2xl font-black text-slate-900 mb-2">
-              {playerOutcomeCopy.belowThresholdTitle}
-            </h2>
-            <p className="text-slate-500 font-medium mb-6">
-              You scored <span className="text-blue-900 font-bold">{finalScore}%</span> on graded
-              questions. You need <span className="text-blue-900 font-bold">{requiredSpinPercent}%</span>{" "}
-              to spin the wheel.
-            </p>
+        <TrackedPopup campaignSlug={campaignSlug} popupType="below_threshold">
+          {(trackClick) => (
+            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/90 backdrop-blur-md animate-in fade-in duration-300">
+              <div className="w-full max-w-sm mx-4 bg-white rounded-3xl p-8 text-center shadow-2xl scale-100 animate-in zoom-in-95">
+                <div className="w-20 h-20 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-6 text-4xl shadow-inner">
+                  👋
+                </div>
+                <h2 className="text-2xl font-black text-slate-900 mb-2">
+                  {playerOutcomeCopy.belowThresholdTitle}
+                </h2>
+                <p className="text-slate-500 font-medium mb-6">
+                  You scored <span className="text-blue-900 font-bold">{finalScore}%</span> on graded
+                  questions. You need <span className="text-blue-900 font-bold">{requiredSpinPercent}%</span>{" "}
+                  to spin the wheel.
+                </p>
 
-            <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 mb-8">
-              <p className="text-lg font-bold text-slate-800">
-                {playerOutcomeCopy.belowThresholdMessage}
-              </p>
-            </div>
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 mb-8">
+                  <p className="text-lg font-bold text-slate-800">
+                    {playerOutcomeCopy.belowThresholdMessage}
+                  </p>
+                </div>
 
-            <PlayerExitButton
-              label={resolveExitButtonLabel(playerOutcomeCopy, "Close")}
-              url={playerOutcomeCopy.exitButtonUrl || undefined}
-              onFallbackClick={() => setShowLostModal(false)}
-            />
-          </div>
-        </div>
+                <PlayerExitButton
+                  label={resolveExitButtonLabel(playerOutcomeCopy, "Close")}
+                  url={playerOutcomeCopy.exitButtonUrl || undefined}
+                  onFallbackClick={() => setShowLostModal(false)}
+                  onTrackClick={trackClick}
+                />
+              </div>
+            </div>
+          )}
+        </TrackedPopup>
       )}
     </div>
   );

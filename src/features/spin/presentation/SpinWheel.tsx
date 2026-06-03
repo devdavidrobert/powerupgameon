@@ -5,6 +5,7 @@ import { prefetchAssetUrls } from "@/features/campaignAssets/application/campaig
 import CachedImage from "@/features/campaignAssets/presentation/CachedImage";
 import { useChallengeProbe } from "@/features/challenge/presentation/ChallengeGate";
 import PlayerExitButton from "@/features/playerOutcome/presentation/PlayerExitButton";
+import TrackedPopup from "@/features/popupAnalytics/presentation/TrackedPopup";
 import {
   normalizePlayerOutcomeCopy,
   resolveExitButtonLabel,
@@ -225,42 +226,50 @@ export default function SpinWheel() {
       </button>
 
       {prize && wonPrizeObj && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 p-4 backdrop-blur-sm">
-          <div className="bg-white w-full max-w-sm rounded-2xl p-8 text-center shadow-2xl animate-fade-in">
-            <h2 className="text-2xl font-black text-slate-900 uppercase mb-2">
-              {wonPrizeObj.isRealPrize
-                ? playerOutcomeCopy.winTitle
-                : playerOutcomeCopy.consolationTitle}
-            </h2>
+        <TrackedPopup
+          campaignSlug={getCampaignSlug() ?? ""}
+          popupType={wonPrizeObj.isRealPrize ? "win" : "consolation"}
+        >
+          {(trackClick) => (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/80 p-4 backdrop-blur-sm">
+              <div className="bg-white w-full max-w-sm rounded-2xl p-8 text-center shadow-2xl animate-fade-in">
+                <h2 className="text-2xl font-black text-slate-900 uppercase mb-2">
+                  {wonPrizeObj.isRealPrize
+                    ? playerOutcomeCopy.winTitle
+                    : playerOutcomeCopy.consolationTitle}
+                </h2>
 
-            <div className="my-6 py-4 bg-slate-50 rounded-lg border border-slate-100">
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">
-                You Landed On
-              </p>
-              {wonPrizeObj.imageUrl ? (
-                <CachedImage
-                  src={wonPrizeObj.imageUrl}
-                  alt={wonPrizeObj.name}
-                  className="h-24 w-24 object-contain mx-auto mb-2"
+                <div className="my-6 py-4 bg-slate-50 rounded-lg border border-slate-100">
+                  <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">
+                    You Landed On
+                  </p>
+                  {wonPrizeObj.imageUrl ? (
+                    <CachedImage
+                      src={wonPrizeObj.imageUrl}
+                      alt={wonPrizeObj.name}
+                      className="h-24 w-24 object-contain mx-auto mb-2"
+                    />
+                  ) : null}
+                  <p className="text-3xl font-black text-blue-900 uppercase">{wonPrizeObj.name}</p>
+                </div>
+
+                <p className="text-sm text-slate-600 mb-8 font-medium leading-relaxed">
+                  {wonPrizeObj.isRealPrize
+                    ? playerOutcomeCopy.winMessage
+                    : playerOutcomeCopy.consolationMessage}
+                </p>
+
+                <PlayerExitButton
+                  label={resolveExitButtonLabel(playerOutcomeCopy, "Back to Home")}
+                  url={playerOutcomeCopy.exitButtonUrl || undefined}
+                  fallbackHref="/"
+                  onTrackClick={trackClick}
+                  className="w-full bg-slate-900 text-white py-4 rounded-xl font-bold uppercase tracking-widest hover:bg-slate-800 transition-colors"
                 />
-              ) : null}
-              <p className="text-3xl font-black text-blue-900 uppercase">{wonPrizeObj.name}</p>
+              </div>
             </div>
-
-            <p className="text-sm text-slate-600 mb-8 font-medium leading-relaxed">
-              {wonPrizeObj.isRealPrize
-                ? playerOutcomeCopy.winMessage
-                : playerOutcomeCopy.consolationMessage}
-            </p>
-
-            <PlayerExitButton
-              label={resolveExitButtonLabel(playerOutcomeCopy, "Back to Home")}
-              url={playerOutcomeCopy.exitButtonUrl || undefined}
-              fallbackHref="/"
-              className="w-full bg-slate-900 text-white py-4 rounded-xl font-bold uppercase tracking-widest hover:bg-slate-800 transition-colors"
-            />
-          </div>
-        </div>
+          )}
+        </TrackedPopup>
       )}
     </div>
   );

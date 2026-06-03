@@ -5,10 +5,12 @@ import QuestionAnswerInput from "@/features/questions/presentation/QuestionAnswe
 import CampaignBrandLogos from "@/features/branding/presentation/CampaignBrandLogos";
 import type { BrandLogo } from "@/features/branding/domain/brandLogo";
 import {
+  canProceedFromQuestion,
   isQuestionAnswered,
   validateInputAnswer,
 } from "@/features/questions/domain/answers";
 import type { Question, QuestionAnswerValue } from "@/types/question";
+import { questionIsOptional } from "@/types/question";
 import { resolveQuestionType } from "@/features/questions/domain/normalizeQuestion";
 
 interface QuizBoardProps {
@@ -59,6 +61,8 @@ export default function QuizBoard({
   const progress = ((currentIndex + 1) / totalQuestions) * 100;
   const currentAnswer = answers[currentIndex];
   const answered = isQuestionAnswered(currentQuestion, currentAnswer);
+  const canProceed = canProceedFromQuestion(currentQuestion, currentAnswer);
+  const isOptional = questionIsOptional(currentQuestion);
 
   const updateAnswer = (value: QuestionAnswerValue) => {
     const next = [...answers];
@@ -129,6 +133,11 @@ export default function QuizBoard({
           </div>
 
           <div className="flex-shrink-0 flex flex-col items-center justify-center pt-10 pb-6 px-6 md:px-12 text-center relative z-10 bg-white">
+            {isOptional ? (
+              <span className="mb-3 inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                Optional
+              </span>
+            ) : null}
             <h3 className="text-lg md:text-2xl font-bold leading-snug font-sans text-slate-900 max-w-3xl">
               {currentQuestion.text}
             </h3>
@@ -163,17 +172,23 @@ export default function QuizBoard({
         <button
           type="button"
           onClick={handleNext}
-          disabled={!answered || !!inputError}
+          disabled={!canProceed || !!inputError}
           className={`
             relative px-8 py-3.5 font-bold text-xs md:text-sm transition-all flex items-center gap-3 uppercase tracking-wider rounded-sm
             ${
-              answered && !inputError
+              canProceed && !inputError
                 ? "bg-slate-900 text-white hover:bg-blue-900 shadow-lg hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0"
                 : "bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200"
             }
           `}
         >
-          <span>{isLastQuestion ? "Finish & Spin" : "Next Question"}</span>
+          <span>
+            {isLastQuestion
+              ? "Finish & Spin"
+              : isOptional && !answered
+                ? "Skip"
+                : "Next Question"}
+          </span>
           <span>→</span>
         </button>
       </div>

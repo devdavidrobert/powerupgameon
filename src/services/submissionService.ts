@@ -46,7 +46,9 @@ export interface SpinResponseData {
 }
 
 export const submissionService = {
-  async create(data: { answers: Array<number | string | number[]> }): Promise<Submission> {
+  async create(data: {
+    answers: Array<number | string | number[] | null>;
+  }): Promise<Submission> {
     const sessionId = getSessionId();
     if (!sessionId) throw new Error("Session expired. Please restart.");
 

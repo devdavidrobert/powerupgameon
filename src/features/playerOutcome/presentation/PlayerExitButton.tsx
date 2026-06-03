@@ -5,6 +5,7 @@ type PlayerExitButtonProps = {
   url?: string;
   fallbackHref?: string;
   onFallbackClick?: () => void;
+  onTrackClick?: () => void;
   className?: string;
 };
 
@@ -13,9 +14,11 @@ export default function PlayerExitButton({
   url,
   fallbackHref,
   onFallbackClick,
+  onTrackClick,
   className,
 }: PlayerExitButtonProps) {
   const handleClick = () => {
+    onTrackClick?.();
     if (url) {
       window.open(url, "_blank", "noopener,noreferrer");
       return;

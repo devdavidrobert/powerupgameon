@@ -201,6 +201,18 @@ export default function CampaignDashboardPage() {
           </a>
 
           <a
+            href="/admin/popup-analytics"
+            className="group bg-white p-6 border border-slate-200 shadow-sm hover:shadow-lg hover:border-teal-600 transition-all duration-300"
+          >
+            <h3 className="text-lg font-bold text-slate-900 uppercase tracking-wide mb-2 group-hover:text-teal-700">
+              Popup Analytics
+            </h3>
+            <p className="text-xs text-slate-500">
+              Impressions, button clicks, and dismissals for outcome pop-ups.
+            </p>
+          </a>
+
+          <a
             href="/admin/locations"
             className="group bg-white p-6 border border-slate-200 shadow-sm hover:shadow-lg hover:border-indigo-600 transition-all duration-300"
           >

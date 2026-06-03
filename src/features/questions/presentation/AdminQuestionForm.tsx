@@ -95,6 +95,21 @@ export default function AdminQuestionForm({ state, onChange, questionId }: Admin
         />
       </div>
 
+      <label className="flex items-start gap-3 p-4 border border-slate-200 bg-slate-50/80 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={state.optional}
+          onChange={(e) => set({ optional: e.target.checked })}
+          className="mt-1 w-4 h-4 text-blue-900"
+        />
+        <span>
+          <span className="block text-sm font-bold text-slate-800">Optional question</span>
+          <span className="block text-xs text-slate-500 mt-1">
+            Players can skip this question without answering. Skipped answers are stored as empty.
+          </span>
+        </span>
+      </label>
+
       {(state.type === "multiple_choice" || state.type === "true_false") && (
         <div className="space-y-4">
           <label className="flex items-start gap-3 p-4 border border-slate-200 bg-slate-50/80 cursor-pointer">
@@ -444,6 +459,9 @@ export function AdminQuestionSummary({ q }: { q: AdminQuestion }) {
   return (
     <div className="pl-12 space-y-2">
       <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{type.replace("_", " ")}</p>
+      {q.optional ? (
+        <p className="text-sm text-slate-500 italic">Optional — players may skip</p>
+      ) : null}
       {type === "multiple_choice" || type === "true_false" ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2">
           {q.acceptAnyAnswer ? (

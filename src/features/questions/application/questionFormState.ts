@@ -22,6 +22,7 @@ export type QuestionFormState = {
   correctAnswer: string;
   correctRating: number | null;
   acceptAnyAnswer: boolean;
+  optional: boolean;
   inputRules: AdminQuestion["inputRules"];
   rating: AdminQuestion["rating"];
 };
@@ -62,6 +63,7 @@ export function questionToFormState(q: AdminQuestion): QuestionFormState {
     correctAnswer: q.correctAnswer ?? "",
     correctRating: q.correctRating ?? null,
     acceptAnyAnswer: q.acceptAnyAnswer === true,
+    optional: q.optional === true,
     inputRules: q.inputRules ?? defaultInputRules(),
     rating: q.rating ?? defaultRatingConfig(),
   };
@@ -79,13 +81,20 @@ export function emptyFormState(order: number): QuestionFormState {
     correctAnswer: "",
     correctRating: null,
     acceptAnyAnswer: false,
+    optional: false,
     inputRules: defaultInputRules(),
     rating: defaultRatingConfig(),
   };
 }
 
 export function formStateToPayload(state: QuestionFormState): Partial<AdminQuestion> {
-  const base = { text: state.text.trim(), type: state.type };
+  const base: Partial<AdminQuestion> = {
+    text: state.text.trim(),
+    type: state.type,
+  };
+  if (state.optional) {
+    base.optional = true;
+  }
 
   switch (state.type) {
     case "true_false": {
