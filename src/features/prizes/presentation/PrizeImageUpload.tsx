@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useResolvedImageSrc } from "@/features/campaignAssets/application/useResolvedImageSrc";
 import { uploadPrizeImage } from "../application/uploadPrizeImage";
 
 type PrizeImageUploadProps = {
@@ -21,6 +22,7 @@ export default function PrizeImageUpload({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const previewSrc = useResolvedImageSrc(imageUrl, { admin: true });
 
   const handleUpload = async (file: File) => {
     setUploading(true);
@@ -38,10 +40,10 @@ export default function PrizeImageUpload({
 
   return (
     <div className="space-y-3">
-      {imageUrl ? (
+      {previewSrc ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={imageUrl}
+          src={previewSrc}
           alt={prizeName}
           className="h-20 w-20 object-contain bg-slate-50 border border-slate-200 p-2 mx-auto"
         />

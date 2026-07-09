@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useResolvedImageSrc } from "@/features/campaignAssets/application/useResolvedImageSrc";
 import { uploadQuestionOptionImage } from "../application/uploadQuestionOptionImage";
 
 type OptionImageUploadProps = {
@@ -23,6 +24,7 @@ export default function OptionImageUpload({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const previewSrc = useResolvedImageSrc(imageUrl, { admin: true });
 
   const handleUpload = async (file: File) => {
     setUploading(true);
@@ -42,10 +44,10 @@ export default function OptionImageUpload({
 
   return (
     <div className="space-y-2">
-      {imageUrl ? (
+      {previewSrc ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={imageUrl}
+          src={previewSrc}
           alt={optionLabel || `Option ${optionIndex + 1}`}
           className="h-14 w-14 object-contain bg-slate-50 border border-slate-200 p-1"
         />

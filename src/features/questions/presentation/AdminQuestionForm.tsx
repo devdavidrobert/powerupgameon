@@ -14,6 +14,7 @@ import {
   questionToFormState,
   type QuestionFormState,
 } from "@/features/questions/application/questionFormState";
+import { useResolvedImageSrc } from "@/features/campaignAssets/application/useResolvedImageSrc";
 import OptionImageUpload from "./OptionImageUpload";
 
 export {
@@ -22,6 +23,13 @@ export {
   questionToFormState,
   type QuestionFormState,
 };
+
+function OptionImageThumb({ src }: { src: string }) {
+  const previewSrc = useResolvedImageSrc(src, { admin: true });
+  if (!previewSrc) return null;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={previewSrc} alt="" className="h-6 w-6 object-contain" />;
+}
 
 const QUESTION_TYPES: { value: QuestionType; label: string }[] = [
   { value: "multiple_choice", label: "Multiple choice" },
@@ -491,10 +499,7 @@ export function AdminQuestionSummary({ q }: { q: AdminQuestion }) {
               }`}
             >
               {String.fromCharCode(65 + i)}. {optionLabel(opt)}
-              {opt.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={opt.imageUrl} alt="" className="h-6 w-6 object-contain" />
-              ) : null}
+              {opt.imageUrl ? <OptionImageThumb src={opt.imageUrl} /> : null}
             </p>
             );
           })}

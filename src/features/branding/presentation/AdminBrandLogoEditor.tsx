@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { getAdminCampaignSlug } from "@/lib/campaign";
+import { useResolvedImageSrc } from "@/features/campaignAssets/application/useResolvedImageSrc";
 import { uploadBrandLogo } from "../application/uploadBrandLogo";
 import {
   MAX_BRAND_LOGOS,
@@ -15,6 +16,25 @@ type AdminBrandLogoEditorProps = {
   onChange: (logos: BrandLogo[]) => void;
   disabled?: boolean;
 };
+
+function BrandLogoPreview({ url, alt }: { url: string; alt?: string | null }) {
+  const previewSrc = useResolvedImageSrc(url, { admin: true });
+  if (!previewSrc) {
+    return (
+      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+        Loading…
+      </span>
+    );
+  }
+  // eslint-disable-next-line @next/next/no-img-element
+  return (
+    <img
+      src={previewSrc}
+      alt={alt || "Brand logo preview"}
+      className="size-full object-contain object-center"
+    />
+  );
+}
 
 export default function AdminBrandLogoEditor({
   logos,
@@ -99,12 +119,7 @@ export default function AdminBrandLogoEditor({
                   {index === 0 ? "First" : "Second"}
                 </span>
                 <span className="inline-flex h-14 w-[160px] items-center justify-center overflow-hidden bg-white border border-slate-200 p-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={logo.url}
-                    alt={logo.alt || "Brand logo preview"}
-                    className="size-full object-contain object-center"
-                  />
+                  <BrandLogoPreview url={logo.url} alt={logo.alt} />
                 </span>
               </div>
 
