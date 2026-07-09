@@ -7,12 +7,21 @@ const PROXIED_ASSET_HOSTS = new Set([
   "kenafricbev.com",
 ]);
 
+export function isImageDataUri(url: string | null | undefined): boolean {
+  const trimmed = url?.trim() ?? "";
+  if (!trimmed.startsWith("data:")) return false;
+  const comma = trimmed.indexOf(",");
+  if (comma < 0) return false;
+  const meta = trimmed.slice(5, comma).toLowerCase();
+  return meta.includes(";base64") && meta.startsWith("image/");
+}
+
 /** Same-origin Vercel CDN proxy for remote campaign images. */
 export function toCdnAssetUrl(remoteUrl: string | null | undefined): string | undefined {
   const trimmed = remoteUrl?.trim();
   if (!trimmed) return undefined;
 
-  if (trimmed.startsWith("/cdn/asset?src=")) {
+  if (isImageDataUri(trimmed) || trimmed.startsWith("/cdn/asset?src=")) {
     return trimmed;
   }
 
@@ -33,6 +42,7 @@ export function isFirebaseStorageUrl(url: string): boolean {
 }
 
 export function isProxiedAssetUrl(url: string): boolean {
+  if (isImageDataUri(url)) return false;
   try {
     const parsed = new URL(url);
     return parsed.protocol === "https:" && PROXIED_ASSET_HOSTS.has(parsed.hostname);

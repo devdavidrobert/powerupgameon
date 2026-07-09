@@ -1,16 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { isImageDataUri } from "../domain/cdnAssetUrl";
 import { getLocalAssetUrl, prefetchAssetUrl } from "./campaignAssetCache";
 
-/** Resolves to a local blob URL only — never a remote URL. */
+/** Resolves to a local blob URL or inline data URI — never a remote http(s) URL. */
 export function useCachedAssetUrl(remoteUrl: string | null | undefined): string | undefined {
-  const [localUrl, setLocalUrl] = useState<string | undefined>(undefined);
+  const [localUrl, setLocalUrl] = useState<string | undefined>(() => {
+    const trimmed = remoteUrl?.trim();
+    if (!trimmed) return undefined;
+    if (isImageDataUri(trimmed)) return trimmed;
+    return getLocalAssetUrl(trimmed);
+  });
 
   useEffect(() => {
     const trimmed = remoteUrl?.trim();
     if (!trimmed) {
       setLocalUrl(undefined);
+      return;
+    }
+
+    if (isImageDataUri(trimmed)) {
+      setLocalUrl(trimmed);
       return;
     }
 

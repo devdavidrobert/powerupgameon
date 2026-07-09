@@ -57,4 +57,13 @@ describe("campaignAssetCache", () => {
     expect(isAssetCached("https://cdn.example/a.png")).toBe(true);
     expect(isAssetCached("https://cdn.example/b.png")).toBe(true);
   });
+
+  it("returns data URIs immediately without fetching", async () => {
+    const dataUri = "data:image/png;base64,iVBORw0KGgo=";
+    const fetchMock = vi.mocked(fetch);
+    expect(isAssetCached(dataUri)).toBe(true);
+    expect(getLocalAssetUrl(dataUri)).toBe(dataUri);
+    await expect(prefetchAssetUrl(dataUri)).resolves.toBe(dataUri);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

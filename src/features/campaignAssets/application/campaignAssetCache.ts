@@ -1,22 +1,29 @@
-import { resolveAssetFetchUrl } from "../domain/cdnAssetUrl";
+import { isImageDataUri, resolveAssetFetchUrl } from "../domain/cdnAssetUrl";
 
 const blobUrls = new Map<string, string>();
 const inflight = new Map<string, Promise<string | null>>();
 
-/** Returns a local blob URL only when the asset has been downloaded. */
+/** Returns a local blob URL only when the asset has been downloaded (or is already a data URI). */
 export function getLocalAssetUrl(remoteUrl: string | null | undefined): string | undefined {
   const trimmed = remoteUrl?.trim();
   if (!trimmed) return undefined;
+  if (isImageDataUri(trimmed)) return trimmed;
   return blobUrls.get(trimmed);
 }
 
 export function isAssetCached(remoteUrl: string): boolean {
-  return blobUrls.has(remoteUrl.trim());
+  const trimmed = remoteUrl.trim();
+  if (isImageDataUri(trimmed)) return true;
+  return blobUrls.has(trimmed);
 }
 
 export async function prefetchAssetUrl(remoteUrl: string): Promise<string | null> {
   const url = remoteUrl.trim();
   if (!url) return null;
+
+  if (isImageDataUri(url)) {
+    return url;
+  }
 
   const cached = blobUrls.get(url);
   if (cached) return cached;

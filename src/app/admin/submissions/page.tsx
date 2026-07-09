@@ -1,7 +1,7 @@
 // src/app/admin/submissions/page.tsx
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, Fragment } from "react";
 import { useRouter } from "next/navigation";
 import { auth } from "@/lib/firebase";
 import { onAuthStateChanged } from "firebase/auth";
@@ -11,6 +11,7 @@ import { mergeLiveListById } from "@/features/admin/domain/mergeLiveListById";
 import { signOutAdmin } from "@/lib/adminSession";
 import { submissionService, type Submission } from "@/services/submissionService";
 import { prizeService } from "@/services/prizeService";
+import { questionService } from "@/services/questionService";
 import { inventoryService, type InventoryRow } from "@/services/inventoryService";
 import { locationService, type Location } from "@/services/locationService";
 import { raffleService, type RaffleWinner } from "@/services/raffleService";
@@ -18,7 +19,9 @@ import {
   buildPrizeInventoryCards,
   type PrizeInventoryCard,
 } from "@/features/inventory/domain/prizeInventoryCards";
+import { formatSubmissionAnswers } from "@/features/submissions/domain/formatSubmissionAnswers";
 import type { Prize } from "@/types/prize";
+import type { Question } from "@/types/question";
 
 type PrizeDisplay =
   | { kind: "pending"; label: string }
@@ -172,6 +175,8 @@ export default function SubmissionsPage() {
   const [filterLocationId, setFilterLocationId] = useState<string>("all");
   const [locations, setLocations] = useState<Location[]>([]);
   const [allPrizes, setAllPrizes] = useState<Prize[]>([]);
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [expandedAnswerIds, setExpandedAnswerIds] = useState<Set<string>>(new Set());
 
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [updatingPrizeGivenId, setUpdatingPrizeGivenId] = useState<string | null>(null);
@@ -263,11 +268,30 @@ export default function SubmissionsPage() {
 
   useEffect(() => {
     if (!user) return;
+    questionService
+      .getAllAdminFull()
+      .then((list) =>
+        setQuestions([...list].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)))
+      )
+      .catch((e) => console.error("Error fetching questions for answers", e));
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
     locationService
       .list()
       .then(setLocations)
       .catch((e) => console.error("Error fetching locations", e));
   }, [user]);
+
+  const toggleAnswersExpanded = (id: string) => {
+    setExpandedAnswerIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -791,6 +815,7 @@ export default function SubmissionsPage() {
                 <table className="w-full text-left border-collapse">
                 <thead>
                     <tr className="bg-slate-50 border-b border-slate-200">
+                        <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest w-10"></th>
                         <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Row</th>
                         <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Player Name</th>
                         <th className="px-6 py-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest text-center">Score</th>
@@ -805,13 +830,45 @@ export default function SubmissionsPage() {
                     </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                    {displayedSubmissions.map((sub, index) => (
+                    {displayedSubmissions.map((sub, index) => {
+                      const answersExpanded = expandedAnswerIds.has(sub.id);
+                      const formattedAnswers = formatSubmissionAnswers(questions, sub.answers);
+                      const colSpan = showDelete ? 10 : 9;
+                      return (
+                      <Fragment key={sub.id}>
                     <tr
-                        key={sub.id}
                         className={`transition-colors group ${
                           sub.prizeGiven ? "bg-green-50/30" : "hover:bg-blue-50/50"
                         }`}
                     >
+                        <td className="px-3 py-4 text-center">
+                            <button
+                              type="button"
+                              onClick={() => toggleAnswersExpanded(sub.id)}
+                              className="p-1 text-slate-400 hover:text-blue-900 transition-colors"
+                              aria-expanded={answersExpanded}
+                              aria-label={
+                                answersExpanded
+                                  ? "Hide quiz answers"
+                                  : "Show quiz answers"
+                              }
+                              title="Quiz answers"
+                            >
+                              <svg
+                                className={`w-4 h-4 transition-transform ${answersExpanded ? "rotate-90" : ""}`}
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M9 5l7 7-7 7"
+                                />
+                              </svg>
+                            </button>
+                        </td>
                         <td className="px-6 py-4">
                             <span className="text-xs font-bold text-slate-400 font-mono">
                                 #{index + 1}
@@ -975,7 +1032,37 @@ export default function SubmissionsPage() {
                             </td>
                         )}
                     </tr>
-                    ))}
+                    {answersExpanded && (
+                      <tr className="bg-slate-50/80">
+                        <td colSpan={colSpan} className="px-8 py-4">
+                          {formattedAnswers.length === 0 ? (
+                            <p className="text-xs text-slate-400 font-medium">
+                              No quiz answers recorded for this submission.
+                            </p>
+                          ) : (
+                            <ol className="space-y-3 list-none">
+                              {formattedAnswers.map((row) => (
+                                <li key={row.questionIndex} className="text-sm">
+                                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">
+                                    Q{row.questionIndex + 1}
+                                  </p>
+                                  <p className="font-semibold text-slate-800">{row.questionText}</p>
+                                  <p className="text-slate-600 mt-0.5">
+                                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mr-2">
+                                      Answer
+                                    </span>
+                                    {row.answerLabel}
+                                  </p>
+                                </li>
+                              ))}
+                            </ol>
+                          )}
+                        </td>
+                      </tr>
+                    )}
+                      </Fragment>
+                      );
+                    })}
                 </tbody>
                 </table>
             </div>

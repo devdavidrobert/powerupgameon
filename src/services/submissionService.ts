@@ -25,6 +25,8 @@ export interface Submission {
   locationName?: string;
   sessionId?: string;
   prizeGiven?: boolean;
+  /** Full quiz answers as stored in Firestore (admin list/detail). */
+  answers?: unknown[];
 }
 
 interface ApiResponse<T> {

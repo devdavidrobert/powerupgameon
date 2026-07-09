@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isFirebaseStorageUrl,
+  isImageDataUri,
   isProxiedAssetUrl,
   resolveAssetFetchUrl,
   toCdnAssetUrl,
@@ -24,6 +25,14 @@ describe("cdnAssetUrl", () => {
   it("leaves other remote URLs unchanged", () => {
     const remote = "https://cdn.example.com/logo.png";
     expect(toCdnAssetUrl(remote)).toBe(remote);
+  });
+
+  it("leaves data URIs unchanged and does not treat them as proxied", () => {
+    const dataUri = "data:image/png;base64,iVBORw0KGgo=";
+    expect(isImageDataUri(dataUri)).toBe(true);
+    expect(toCdnAssetUrl(dataUri)).toBe(dataUri);
+    expect(isProxiedAssetUrl(dataUri)).toBe(false);
+    expect(resolveAssetFetchUrl(dataUri)).toBe(dataUri);
   });
 
   it("detects Firebase Storage hosts", () => {

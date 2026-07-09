@@ -2,7 +2,7 @@ import { api } from "@/lib/apiClient";
 import { adminCampaignApiPath } from "@/lib/campaign";
 
 const ALLOWED_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/svg+xml"]);
-const MAX_BYTES = 2 * 1024 * 1024;
+const MAX_BYTES = 300 * 1024;
 
 interface ApiResponse<T> {
   success: boolean;
@@ -14,7 +14,7 @@ export async function uploadBrandLogo(_campaignSlug: string, file: File): Promis
     throw new Error("Logo must be PNG, JPEG, WebP, or SVG.");
   }
   if (file.size > MAX_BYTES) {
-    throw new Error("Logo must be 2 MB or smaller.");
+    throw new Error("Logo must be 300 KB or smaller.");
   }
 
   const formData = new FormData();

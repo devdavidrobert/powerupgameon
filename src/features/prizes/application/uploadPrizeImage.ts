@@ -3,7 +3,7 @@ import { adminCampaignApiPath } from "@/lib/campaign";
 import type { Prize } from "@/types/prize";
 
 const ALLOWED_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/svg+xml"]);
-const MAX_BYTES = 2 * 1024 * 1024;
+const MAX_BYTES = 300 * 1024;
 
 interface ApiResponse<T> {
   success: boolean;
@@ -15,7 +15,7 @@ export async function uploadPrizeImage(prizeId: string, file: File): Promise<Pri
     throw new Error("Image must be PNG, JPEG, WebP, or SVG.");
   }
   if (file.size > MAX_BYTES) {
-    throw new Error("Image must be 2 MB or smaller.");
+    throw new Error("Image must be 300 KB or smaller.");
   }
 
   const formData = new FormData();
