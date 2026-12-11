@@ -341,6 +341,9 @@ export default function SubmissionsPage() {
 
   const downloadCSV = (data: Submission[], filename: string) => {
     if (data.length === 0) return;
+    const questionColumns = questions.map((question, index) =>
+      question.text?.trim() || `Question ${index + 1}`
+    );
     const headers = [
       "ID",
       "Full Name",
@@ -354,7 +357,13 @@ export default function SubmissionsPage() {
       "Location",
       "Date",
       "Time",
+      ...questionColumns,
     ];
+    const csvCell = (value: unknown) => {
+      let text = value === null || value === undefined ? "" : String(value);
+      if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+      return `"${text.replaceAll('"', '""')}"`;
+    };
     const prizesById = new Map(allPrizes.filter((p) => p.id).map((p) => [p.id, p]));
     const prizesByName = new Map(allPrizes.map((p) => [p.name, p]));
     const rows = data.map((sub) => {
@@ -375,6 +384,9 @@ export default function SubmissionsPage() {
         locations.find((l) => l.id === sub.locationId)?.name ||
         sub.locationId ||
         "";
+      const answers = formatSubmissionAnswers(questions, sub.answers).map(
+        (answer) => answer.answerLabel
+      );
       return [
         sub.id,
         `"${sub.fullName}"`,
@@ -392,9 +404,10 @@ export default function SubmissionsPage() {
         `"${locationLabel}"`,
         d,
         t,
+        ...questionColumns.map((_, index) => answers[index] ?? ""),
       ];
     });
-    const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const csvContent = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
