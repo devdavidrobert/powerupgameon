@@ -10,14 +10,21 @@ export async function GET(request: Request): Promise<Response> {
     return new Response("Invalid asset source.", { status: 400 });
   }
 
-  const upstream = await fetch(src, { next: { revalidate: 31536000 } });
+  const upstream = await fetch(src, { redirect: "manual", next: { revalidate: 31536000 } });
   if (!upstream.ok) {
     return new Response("Asset not found.", { status: upstream.status });
   }
 
+  const contentType = upstream.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
+  if (!contentType || !["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"].includes(contentType)) {
+    return new Response("Unsupported asset type.", { status: 415 });
+  }
+
   const headers = new Headers();
   headers.set("Cache-Control", CACHE_CONTROL);
-  headers.set("Content-Type", upstream.headers.get("Content-Type") ?? "application/octet-stream");
+  headers.set("Content-Type", contentType);
+  headers.set("Content-Security-Policy", "sandbox; default-src 'none';");
+  headers.set("X-Content-Type-Options", "nosniff");
 
   return new Response(upstream.body, {
     status: upstream.status,

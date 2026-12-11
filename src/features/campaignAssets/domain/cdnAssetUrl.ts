@@ -45,7 +45,12 @@ export function isProxiedAssetUrl(url: string): boolean {
   if (isImageDataUri(url)) return false;
   try {
     const parsed = new URL(url);
-    return parsed.protocol === "https:" && PROXIED_ASSET_HOSTS.has(parsed.hostname);
+    if (parsed.protocol !== "https:" || !PROXIED_ASSET_HOSTS.has(parsed.hostname)) return false;
+    if (parsed.hostname === FIREBASE_STORAGE_HOST) {
+      const bucket = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
+      if (!bucket || !parsed.pathname.startsWith(`/v0/b/${encodeURIComponent(bucket)}/o/`)) return false;
+    }
+    return true;
   } catch {
     return false;
   }
